@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { balootBot, balootBotDelay } from '../games/baloot/bot';
+import { balootBot, balootBotDelay, balootBotInterrupt } from '../games/baloot/bot';
 import { balootEngine, type BalootAction, type BalootView } from '../games/baloot/engine';
 import { randomSeed } from '../engine/rng';
 import { HostSession } from './hostSession';
@@ -41,6 +41,7 @@ function newHostSession() {
     seatCount: 4,
     bot: balootBot,
     botDelayMs: balootBotDelay,
+    botInterrupt: balootBotInterrupt,
   });
 }
 

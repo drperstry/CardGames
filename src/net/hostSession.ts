@@ -31,6 +31,11 @@ export interface HostSessionOptions<State, Action> {
   bot: BotPolicy<State, Action>;
   /** Delay before a bot acts, so play feels human. */
   botDelayMs?: (state: State, seat: number) => number;
+  /**
+   * Optional out-of-turn reaction for bot seats (e.g. calling out a cheat).
+   * Checked before the normal turn action; return null to do nothing.
+   */
+  botInterrupt?: (state: State, seat: number) => Action | null;
   /** Fill seats that are still open with bots when the game starts. */
   scheduler?: Scheduler;
   makeToken?: () => string;
@@ -192,6 +197,21 @@ export class HostSession<State, Action, View, Config = unknown> {
 
   private scheduleBots() {
     if (this.botTimer !== null || !this.started || this.engine.isOver(this.state)) return;
+    if (this.opts.botInterrupt) {
+      for (let seat = 0; seat < this.seats.length; seat++) {
+        if (!this.isBotControlled(seat)) continue;
+        const action = this.opts.botInterrupt(this.state, seat);
+        if (action === null) continue;
+        const stateAtDecision = this.state;
+        this.botTimer = this.scheduler.setTimeout(() => {
+          this.botTimer = null;
+          // Only act if nothing changed in the meantime (a human may have acted first).
+          if (this.state === stateAtDecision && this.isBotControlled(seat)) this.applyAction(seat, action);
+          else this.scheduleBots();
+        }, 900);
+        return;
+      }
+    }
     const seat = this.engine.pendingSeats(this.state).find((s) => this.isBotControlled(s));
     if (seat === undefined) return;
     const delay = this.opts.botDelayMs?.(this.state, seat) ?? 600;

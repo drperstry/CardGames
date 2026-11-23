@@ -9,6 +9,8 @@ export interface PlayingCardProps {
   width?: number;
   selected?: boolean;
   disabled?: boolean;
+  /** Tappable but marked (e.g. a card that would break the rules). */
+  warn?: boolean;
   onPress?: () => void;
   style?: ViewStyle;
   accessibilityLabel?: string;
@@ -16,14 +18,14 @@ export interface PlayingCardProps {
 
 const SUIT_NAME = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' } as const;
 
-function PlayingCardBase({ card, width = 64, selected, disabled, onPress, style, accessibilityLabel }: PlayingCardProps) {
+function PlayingCardBase({ card, width = 64, selected, disabled, warn, onPress, style, accessibilityLabel }: PlayingCardProps) {
   const height = width * 1.42;
   const lift = useAnimatedStyle(() => ({
     transform: [{ translateY: withSpring(selected ? -width * 0.32 : 0, { damping: 14, stiffness: 180 }) }],
   }));
 
   const body = card ? (
-    <View style={[styles.face, { width, height, borderRadius: width * 0.12 }, disabled && styles.disabled]}>
+    <View style={[styles.face, { width, height, borderRadius: width * 0.12 }, disabled && styles.disabled, warn && styles.warn]}>
       <Corner card={card} size={width} />
       <Text style={[styles.center, { fontSize: width * 0.55, color: isRed(suitOf(card)) ? colors.red : colors.black }]}>
         {SUIT_SYMBOL[suitOf(card)]}
@@ -87,6 +89,7 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   disabled: { opacity: 0.55 },
+  warn: { opacity: 0.72, borderColor: colors.danger, borderWidth: 2 },
   corner: { position: 'absolute', top: 3, left: 5, alignItems: 'center' },
   bottomCorner: { position: 'absolute', bottom: 0, right: 0, width: '100%', height: '100%', transform: [{ rotate: '180deg' }] },
   rank: { fontWeight: '800' },

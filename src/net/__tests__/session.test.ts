@@ -1,5 +1,5 @@
 import { balootBot } from '../../games/baloot/bot';
-import { balootEngine, type BalootAction, type BalootView } from '../../games/baloot/engine';
+import { balootEngine, strictPlays, type BalootAction, type BalootView } from '../../games/baloot/engine';
 import { HostSession, type Scheduler } from '../hostSession';
 import { createLoopbackPair } from '../loopback';
 import type { ClientMsg, HostMsg } from '../protocol';
@@ -97,6 +97,42 @@ describe('HostSession', () => {
     const back = connect(session, 'Ali', token);
     await settle();
     expect(back.client.snapshot.seat).toBe(0);
+  });
+});
+
+describe('bot interrupts', () => {
+  it('a bot can act out of turn (e.g. catch a cheat) through the session', async () => {
+    const scheduler = manualScheduler();
+    const session = new HostSession(balootEngine, { firstDealer: 3 }, 7, {
+      seatCount: 4,
+      bot: balootBot,
+      scheduler,
+      // Test double: bot 1 accuses as soon as anyone on the other team has cheated.
+      botInterrupt: (st, seat) => {
+        const v = st.violations.find((x) => x.seat % 2 !== seat % 2);
+        return seat === 1 && v ? { type: 'accuse' as const, target: v.seat } : null;
+      },
+    });
+    const me = connect(session, 'Me');
+    await settle();
+    session.start();
+    await settle();
+    // Drive: bots act; when it's my turn and I hold an illegal card, play it.
+    for (let guard = 0; guard < 500 && !session.getState().lastRound?.cheat; guard++) {
+      const st = session.getState();
+      if (st.phase === 'bidding' && st.turn === 0) me.client.act({ type: 'bid', call: 'sun' });
+      else if (st.phase === 'playing' && st.turn === 0) {
+        const legal = strictPlays(st, 0);
+        const bad = st.hands[0].find((c) => !legal.includes(c));
+        me.client.act({ type: 'play', card: bad ?? legal[0] });
+      } else if (st.phase === 'roundOver' && st.turn === 0) me.client.act({ type: 'nextRound' });
+      else if (st.phase === 'doubling' && st.turn === 0) me.client.act({ type: 'double', call: 'pass' });
+      await settle();
+      scheduler.runAll();
+      await settle();
+    }
+    const cheat = session.getState().lastRound!.cheat!;
+    expect(cheat).toMatchObject({ accuser: 1, accused: 0, caught: true });
   });
 });
 

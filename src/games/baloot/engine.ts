@@ -31,10 +31,21 @@ export interface BalootConfig {
   /** 'dealerRight' (pagat, traditional) or 'declarer' (Jawaker style). */
   firstLead: 'dealerRight' | 'declarer';
   allowDoubling: boolean;
+  /**
+   * Real-table mode: the app does not stop illegal plays. Rule breaks are recorded
+   * secretly and any player may accuse an opponent; a correct catch gives the whole
+   * round to the catching team, a false accusation gives it to the accused team.
+   */
+  allowCheating: boolean;
   firstDealer?: number;
 }
 
-export const DEFAULT_CONFIG: BalootConfig = { targetScore: 152, firstLead: 'dealerRight', allowDoubling: true };
+export const DEFAULT_CONFIG: BalootConfig = {
+  targetScore: 152,
+  firstLead: 'dealerRight',
+  allowDoubling: true,
+  allowCheating: true,
+};
 
 export type BidCall = 'pass' | 'hokum' | 'sun' | 'ashkal';
 export type DoubleCall = 'double' | 'triple' | 'four' | 'gahwa' | 'pass';
@@ -44,7 +55,26 @@ export type BalootAction =
   | { type: 'double'; call: DoubleCall; locked?: boolean }
   | { type: 'declare' }
   | { type: 'play'; card: Card }
+  /** Call out an opponent for breaking a play rule this round (allowed out of turn). */
+  | { type: 'accuse'; target: number }
   | { type: 'nextRound' };
+
+/** A rule-breaking play. Kept in host state only; never sent to clients until caught. */
+export interface Violation {
+  seat: number;
+  trick: number;
+  card: Card;
+}
+
+export interface CheatOutcome {
+  accuser: number;
+  accused: number;
+  caught: boolean;
+  /** The offending plays revealed when caught. */
+  evidence: Violation[];
+  /** True if the accusation stopped the round before all 8 tricks were played. */
+  midRound: boolean;
+}
 
 export interface BidRecord {
   seat: number;
@@ -94,7 +124,9 @@ export interface RoundSummary extends RoundScore {
   raw: [number, number];
   projects: [number, number];
   baloot: [number, number];
+  scoresBefore: [number, number];
   scoresAfter: [number, number];
+  cheat: CheatOutcome | null;
 }
 
 export type Phase = 'bidding' | 'doubling' | 'playing' | 'roundOver' | 'gameOver';
@@ -122,6 +154,8 @@ export interface BalootState {
   projectTeam: number | null;
   balootSeat: number;
   balootAnnounced: boolean;
+  /** Secret record of illegal plays this round (cheating mode). */
+  violations: Violation[];
   scores: [number, number];
   history: RoundSummary[];
   lastRound: RoundSummary | null;
@@ -171,6 +205,7 @@ function dealRound(prev: Omit<BalootState, 'hands' | 'stock' | 'buyerCard'> & Pa
     projectTeam: null,
     balootSeat: -1,
     balootAnnounced: false,
+    violations: [],
     redeals: redeal,
   };
 }
@@ -197,6 +232,7 @@ function init(config: Partial<BalootConfig>, seed: number): BalootState {
       projectTeam: null,
       balootSeat: -1,
       balootAnnounced: false,
+      violations: [],
       scores: [0, 0],
       history: [],
       lastRound: null,
@@ -395,10 +431,10 @@ function playedCards(s: BalootState): Card[] {
   return s.tricks.flatMap((t) => t.plays.map((p) => p.card));
 }
 
-function playOptions(s: BalootState, seat: number): BalootAction[] {
-  if (s.turn !== seat) return [];
+/** Cards a seat may play by the rules right now (ignores the cheating house rule). */
+export function strictPlays(s: BalootState, seat: number): Card[] {
   const c = s.contract!;
-  const cards = legalPlays({
+  return legalPlays({
     hand: s.hands[seat],
     plays: s.trick,
     seat,
@@ -407,6 +443,12 @@ function playOptions(s: BalootState, seat: number): BalootAction[] {
     locked: c.locked,
     played: playedCards(s),
   });
+}
+
+function playOptions(s: BalootState, seat: number): BalootAction[] {
+  if (s.turn !== seat) return [];
+  // In real-table mode any card in hand can physically be played; rule breaks are recorded.
+  const cards = s.config.allowCheating ? s.hands[seat].slice() : strictPlays(s, seat);
   const out: BalootAction[] = cards.map((card) => ({ type: 'play', card }));
   if (canDeclare(s, seat)) out.unshift({ type: 'declare' });
   return out;
@@ -423,6 +465,9 @@ function canDeclare(s: BalootState, seat: number) {
 
 function applyPlay(s: BalootState, seat: number, card: Card): BalootState {
   const c = s.contract!;
+  const violations = strictPlays(s, seat).includes(card)
+    ? s.violations
+    : [...s.violations, { seat, trick: s.tricks.length, card }];
   const hands = s.hands.map((h, i) => (i === seat ? removeCard(h, card) : h));
   const trick = [...s.trick, { seat, card }];
   let balootAnnounced = s.balootAnnounced;
@@ -431,12 +476,12 @@ function applyPlay(s: BalootState, seat: number, card: Card): BalootState {
     const q = `Q${c.trump}` as Card;
     if ((card === k || card === q) && !hands[seat].includes(k) && !hands[seat].includes(q)) balootAnnounced = true;
   }
-  if (trick.length < 4) return { ...s, hands, trick, turn: nextSeat(seat), balootAnnounced };
+  if (trick.length < 4) return { ...s, hands, trick, turn: nextSeat(seat), balootAnnounced, violations };
 
   const wi = winningIndex(trick, c.mode, c.trump);
   const winner = trick[wi].seat;
   const tricks = [...s.tricks, { plays: trick, winner, points: trick.reduce((n, p) => n + cardPoints(p.card, c.mode, c.trump), 0) }];
-  let next: BalootState = { ...s, hands, trick: [], tricks, turn: winner, balootAnnounced };
+  let next: BalootState = { ...s, hands, trick: [], tricks, turn: winner, balootAnnounced, violations };
   if (tricks.length === 1) next.projectTeam = resolveProjects(s.declarations, c.mode, s.dealer);
   if (tricks.length === 8) next = finishRound(next);
   return next;
@@ -448,23 +493,40 @@ export function scoredProjects(s: BalootState, t: number): { seat: number; proje
   return s.declarations.filter((d) => team(d.seat) === t).flatMap((d) => d.projects.map((project) => ({ seat: d.seat, project })));
 }
 
-function finishRound(s: BalootState): BalootState {
+function projectAndBalootTotals(s: BalootState, roundComplete: boolean) {
   const c = s.contract!;
+  const projects: [number, number] = [0, 0];
+  for (const t of [0, 1]) projects[t] = scoredProjects(s, t).reduce((n, x) => n + projectValue(x.project, c.mode), 0);
+  const baloot: [number, number] = [0, 0];
+  if (s.balootSeat >= 0 && (roundComplete || s.balootAnnounced)) {
+    const holderScored = scoredProjects(s, team(s.balootSeat))
+      .filter((x) => x.seat === s.balootSeat)
+      .map((x) => x.project);
+    if (!balootSwallowed(holderScored, c.trump!)) baloot[team(s.balootSeat)] = BALOOT_POINTS;
+  }
+  return { projects, baloot };
+}
+
+function rawSoFar(s: BalootState) {
   const raw: [number, number] = [0, 0];
   const tricksWon: [number, number] = [0, 0];
   s.tricks.forEach((t, i) => {
     raw[team(t.winner)] += t.points + (i === 7 ? 10 : 0);
     tricksWon[team(t.winner)]++;
   });
-  const projects: [number, number] = [0, 0];
-  for (const t of [0, 1]) projects[t] = scoredProjects(s, t).reduce((n, x) => n + projectValue(x.project, c.mode), 0);
-  const baloot: [number, number] = [0, 0];
-  if (s.balootSeat >= 0) {
-    const holderScored = scoredProjects(s, team(s.balootSeat))
-      .filter((x) => x.seat === s.balootSeat)
-      .map((x) => x.project);
-    if (!balootSwallowed(holderScored, c.trump!)) baloot[team(s.balootSeat)] = BALOOT_POINTS;
-  }
+  return { raw, tricksWon };
+}
+
+function matchWinner(scores: [number, number], target: number, last: RoundSummary | null): number | null {
+  if (last?.contract.gahwa) return last.winnerTeam;
+  if (Math.max(...scores) >= target && scores[0] !== scores[1]) return scores[0] > scores[1] ? 0 : 1;
+  return null;
+}
+
+function finishRound(s: BalootState): BalootState {
+  const c = s.contract!;
+  const { raw, tricksWon } = rawSoFar(s);
+  const { projects, baloot } = projectAndBalootTotals(s, true);
   const result = scoreRound({
     mode: c.mode,
     declarerTeam: team(c.declarer),
@@ -476,10 +538,19 @@ function finishRound(s: BalootState): BalootState {
     baloot,
   });
   const scores: [number, number] = [s.scores[0] + result.awarded[0], s.scores[1] + result.awarded[1]];
-  const summary: RoundSummary = { ...result, round: s.round, contract: c, raw, projects, baloot, scoresAfter: scores };
-  let winnerTeam: number | null = null;
-  if (c.gahwa) winnerTeam = result.winnerTeam;
-  else if (Math.max(...scores) >= s.config.targetScore && scores[0] !== scores[1]) winnerTeam = scores[0] > scores[1] ? 0 : 1;
+  const summary: RoundSummary = {
+    ...result,
+    round: s.round,
+    contract: c,
+    raw,
+    projects,
+    baloot,
+    scoresBefore: s.scores,
+    scoresAfter: scores,
+    cheat: null,
+  };
+  // With cheating allowed, the round stays open for review so a late catch can still overturn it.
+  const winnerTeam = s.config.allowCheating ? null : matchWinner(scores, s.config.targetScore, summary);
   return {
     ...s,
     scores,
@@ -491,6 +562,83 @@ function finishRound(s: BalootState): BalootState {
   };
 }
 
+// ───────────────────────────── Catching cheats ─────────────────────────────
+
+function accuseOptions(s: BalootState, seat: number): BalootAction[] {
+  if (!s.config.allowCheating) return [];
+  const anyPlayed = s.tricks.length > 0 || s.trick.length > 0;
+  const open =
+    (s.phase === 'playing' && anyPlayed) || (s.phase === 'roundOver' && s.lastRound !== null && s.lastRound.cheat === null);
+  if (!open) return [];
+  return [1, 3].map((d) => ({ type: 'accuse' as const, target: (seat + d) % 4 }));
+}
+
+/**
+ * Resolve an accusation. Correct → the accusing team takes the whole round
+ * (like a Khasara against the cheaters); wrong → the accused team takes it.
+ */
+function applyAccuse(s: BalootState, accuser: number, target: number): BalootState {
+  const c = s.contract!;
+  const evidence = s.violations.filter((v) => v.seat === target);
+  const caught = evidence.length > 0;
+  const winner = caught ? team(accuser) : team(target);
+  const midRound = s.phase === 'playing';
+
+  let raw: [number, number];
+  let projects: [number, number];
+  let baloot: [number, number];
+  let scoresBefore: [number, number];
+  if (midRound) {
+    raw = rawSoFar(s).raw;
+    const projectTeam = s.projectTeam ?? resolveProjects(s.declarations, c.mode, s.dealer);
+    ({ projects, baloot } = projectAndBalootTotals({ ...s, projectTeam }, false));
+    scoresBefore = s.scores;
+  } else {
+    const last = s.lastRound!;
+    ({ raw, projects, baloot, scoresBefore } = last);
+  }
+
+  const m = c.multiplier;
+  const awarded: [number, number] = [0, 0];
+  awarded[winner] =
+    TOTAL_GAME_POINTS[c.mode] * m + (projects[0] + projects[1]) * (m > 1 ? 2 : 1) + baloot[0] + baloot[1];
+  const cardGame: [number, number] = [0, 0];
+  cardGame[winner] = TOTAL_GAME_POINTS[c.mode];
+  const scores: [number, number] = [scoresBefore[0] + awarded[0], scoresBefore[1] + awarded[1]];
+  const summary: RoundSummary = {
+    winnerTeam: winner,
+    kaboot: false,
+    cardGame,
+    awarded,
+    declarerFailed: winner !== team(c.declarer),
+    round: s.round,
+    contract: c,
+    raw,
+    projects,
+    baloot,
+    scoresBefore,
+    scoresAfter: scores,
+    cheat: { accuser, accused: target, caught, evidence, midRound },
+  };
+  const history = midRound ? [...s.history, summary] : [...s.history.slice(0, -1), summary];
+  return {
+    ...s,
+    phase: 'roundOver',
+    scores,
+    history,
+    lastRound: summary,
+    turn: nextSeat(s.dealer),
+  };
+}
+
+function nextRoundOrEnd(s: BalootState): BalootState {
+  if (s.config.allowCheating) {
+    const winnerTeam = matchWinner(s.scores, s.config.targetScore, s.lastRound);
+    if (winnerTeam !== null) return { ...s, phase: 'gameOver', winnerTeam };
+  }
+  return dealRound({ ...s, round: s.round + 1 }, nextSeat(s.dealer), 0);
+}
+
 // ───────────────────────────── Engine ─────────────────────────────
 
 function legalActions(s: BalootState, seat: number): BalootAction[] {
@@ -500,9 +648,9 @@ function legalActions(s: BalootState, seat: number): BalootAction[] {
     case 'doubling':
       return doubleOptions(s, seat);
     case 'playing':
-      return playOptions(s, seat);
+      return [...playOptions(s, seat), ...accuseOptions(s, seat)];
     case 'roundOver':
-      return seat === s.turn ? [{ type: 'nextRound' }] : [];
+      return [...(seat === s.turn ? [{ type: 'nextRound' } as const] : []), ...accuseOptions(s, seat)];
     case 'gameOver':
       return [];
   }
@@ -524,8 +672,10 @@ function apply(s: BalootState, seat: number, a: BalootAction): BalootState {
       };
     case 'play':
       return applyPlay(s, seat, a.card);
+    case 'accuse':
+      return applyAccuse(s, seat, a.target);
     case 'nextRound':
-      return dealRound({ ...s, round: s.round + 1 }, nextSeat(s.dealer), 0);
+      return nextRoundOrEnd(s);
   }
 }
 
@@ -563,6 +713,12 @@ export interface BalootView {
   /** Your own declarable projects (only during your first-trick turn). */
   myProjects: Project[];
   targetScore: number;
+  /** Real-table mode is on (illegal plays possible, accusations allowed). */
+  cheatingAllowed: boolean;
+  /** Cards you may play by the rules — the UI warns before anything else. */
+  rulePlays: Card[];
+  /** In roundOver: continuing will end the match. */
+  matchWillEnd: boolean;
 }
 
 function view(s: BalootState, seat: number): BalootView {
@@ -607,6 +763,9 @@ function view(s: BalootState, seat: number): BalootView {
     legal: legalActions(s, seat),
     myProjects: s.phase === 'playing' && canDeclare(s, seat) ? bestProjects(s.fullHands[seat], c!.mode) : [],
     targetScore: s.config.targetScore,
+    cheatingAllowed: s.config.allowCheating,
+    rulePlays: s.phase === 'playing' && s.turn === seat ? strictPlays(s, seat) : [],
+    matchWillEnd: s.phase === 'roundOver' && matchWinner(s.scores, s.config.targetScore, s.lastRound) !== null,
   };
 }
 

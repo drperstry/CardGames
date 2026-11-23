@@ -75,6 +75,8 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
           )}
         </View>
 
+        <CatchButton view={view} seats={seats} onAction={onAction} />
+
         {toast ? (
           <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.toast} pointerEvents="none">
             <Text style={styles.toastText}>{toast}</Text>
@@ -320,10 +322,15 @@ function MyHand({ view, myTurn, onAction }: { view: BalootView; myTurn: boolean;
 
   return (
     <View style={styles.handWrap}>
-      {selected ? <Text style={styles.hint}>{t('tapAgain')}</Text> : null}
+      {selected ? (
+        <Text style={[styles.hint, !view.rulePlays.includes(selected) && styles.hintWarn]}>
+          {view.rulePlays.includes(selected) ? t('tapAgain') : t('breaksRules')}
+        </Text>
+      ) : null}
       <View style={styles.hand}>
         {hand.map((c, i) => {
           const canPlay = myTurn && playable.has(c);
+          const breaksRules = canPlay && view.cheatingAllowed && !view.rulePlays.includes(c);
           return (
             <PlayingCard
               key={c}
@@ -331,6 +338,7 @@ function MyHand({ view, myTurn, onAction }: { view: BalootView; myTurn: boolean;
               width={cardW}
               selected={selected === c}
               disabled={myTurn && view.phase === 'playing' && !canPlay}
+              warn={breaksRules}
               style={{ marginLeft: i ? overlap : 0 }}
               onPress={
                 view.phase === 'playing'
@@ -426,7 +434,13 @@ function RoundSummary({
               ? `${view.winnerTeam === myTeam ? t('us') : t('them')} ${t('winner')}`
               : `${t('roundSummary')} · ${r.contract.mode === 'sun' ? t('sun') : `${t('hokum')} ${SUIT_SYMBOL[r.contract.trump!]}`}`}
           </Text>
-          {r.kaboot ? <Text style={styles.banner}>{t('kaboot')}</Text> : r.declarerFailed ? <Text style={[styles.banner, { color: colors.danger }]}>{t('khasara')}</Text> : null}
+          {r.cheat ? (
+            <CheatBanner cheat={r.cheat} seats={seats} myTeam={myTeam} />
+          ) : r.kaboot ? (
+            <Text style={styles.banner}>{t('kaboot')}</Text>
+          ) : r.declarerFailed ? (
+            <Text style={[styles.banner, { color: colors.danger }]}>{t('khasara')}</Text>
+          ) : null}
           <ScrollView style={{ maxHeight: 320 }}>
             <View style={styles.sheetRow}>
               <Text style={[styles.sheetCell, styles.sheetHead]} />
@@ -446,13 +460,14 @@ function RoundSummary({
               <Text style={[styles.sheetCell, styles.sheetBig]}>{view.scores[1 - myTeam]}</Text>
             </View>
           </ScrollView>
+          {view.phase === 'roundOver' ? <CatchButton view={view} seats={seats} onAction={onAction} inline /> : null}
           {view.phase === 'gameOver' ? (
             <Pressable style={styles.primaryBtn} onPress={onLeave}>
               <Text style={styles.primaryText}>{t('backHome')}</Text>
             </Pressable>
           ) : canDeal ? (
             <Pressable style={styles.primaryBtn} onPress={() => onAction({ type: 'nextRound' })}>
-              <Text style={styles.primaryText}>{t('nextRound')}</Text>
+              <Text style={styles.primaryText}>{view.matchWillEnd ? t('showResult') : t('nextRound')}</Text>
             </Pressable>
           ) : (
             <Text style={styles.waitText}>
@@ -462,6 +477,78 @@ function RoundSummary({
         </View>
       </View>
     </Modal>
+  );
+}
+
+// ───────────────────────── Catching cheats ─────────────────────────
+
+function CatchButton({ view, seats, onAction, inline }: { view: BalootView; seats: SeatInfo[]; onAction: (a: BalootAction) => void; inline?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const targets = view.legal.flatMap((a) => (a.type === 'accuse' ? [a.target] : []));
+  if (!targets.length) return null;
+  return (
+    <>
+      <Pressable
+        onPress={() => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+          setOpen(true);
+        }}
+        style={({ pressed }) => [inline ? styles.catchInline : styles.catchFloating, pressed && { opacity: 0.8 }]}
+        accessibilityRole="button"
+        accessibilityLabel={t('catchCheat')}
+      >
+        <Text style={styles.catchText}>🚨 {t('catchCheat')}</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{t('whoCheated')}</Text>
+            <Text style={styles.waitText}>{t('catchWarning')}</Text>
+            {targets.map((target) => (
+              <Pressable
+                key={target}
+                style={({ pressed }) => [styles.accuseBtn, pressed && { opacity: 0.8 }]}
+                onPress={() => {
+                  setOpen(false);
+                  onAction({ type: 'accuse', target });
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.accuseText}>{seats[target]?.name || `#${target + 1}`}</Text>
+              </Pressable>
+            ))}
+            <Pressable style={styles.cancelBtn} onPress={() => setOpen(false)} accessibilityRole="button">
+              <Text style={styles.cancelText}>{t('cancel')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function CheatBanner({ cheat, seats, myTeam }: { cheat: NonNullable<NonNullable<BalootView['lastRound']>['cheat']>; seats: SeatInfo[]; myTeam: number }) {
+  const name = (s: number) => seats[s]?.name || `#${s + 1}`;
+  const winnerTeam = cheat.caught ? team(cheat.accuser) : team(cheat.accused);
+  return (
+    <View style={{ alignItems: 'center', marginBottom: 8 }}>
+      <Text style={[styles.banner, { color: cheat.caught ? colors.gold : colors.danger }]}>
+        {cheat.caught
+          ? `🚨 ${name(cheat.accused)} ${t('caughtBy')} ${name(cheat.accuser)}`
+          : `${t('falseAccusation')} ${name(cheat.accuser)}`}
+      </Text>
+      {cheat.caught ? (
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          <Text style={styles.waitText}>{t('cheatingCard')}:</Text>
+          {cheat.evidence.map((v) => (
+            <PlayingCard key={v.card} card={v.card} width={30} />
+          ))}
+        </View>
+      ) : null}
+      <Text style={styles.waitText}>
+        {t('roundGoesTo')} {winnerTeam === myTeam ? t('us') : t('them')}
+      </Text>
+    </View>
   );
 }
 
@@ -509,9 +596,17 @@ const styles = StyleSheet.create({
   passText: { color: colors.text },
   turnText: { color: colors.turnGlow, fontWeight: '800', fontSize: 15 },
   waitText: { color: colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 },
-  handWrap: { alignItems: 'center', paddingTop: 18, minHeight: 130 },
+  handWrap: { alignItems: 'center', paddingTop: 30, minHeight: 142 },
   hand: { flexDirection: 'row', justifyContent: 'center' },
-  hint: { position: 'absolute', top: -4, color: colors.goldSoft, fontSize: 12 },
+  hint: { position: 'absolute', top: -4, color: colors.goldSoft, fontSize: 12, textAlign: 'center', paddingHorizontal: 16 },
+  hintWarn: { color: '#FF9C8F', fontWeight: '700', top: -16 },
+  catchFloating: { position: 'absolute', top: 10, right: 18, backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, ...shadow },
+  catchInline: { marginTop: 12, alignSelf: 'center', backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill },
+  catchText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  accuseBtn: { marginTop: 10, backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 12, alignItems: 'center' },
+  accuseText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  cancelBtn: { marginTop: 12, paddingVertical: 10, alignItems: 'center' },
+  cancelText: { color: colors.textDim, fontSize: 15 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   modalCard: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   modalTitle: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 8 },

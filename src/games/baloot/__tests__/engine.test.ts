@@ -136,6 +136,7 @@ function playOut(seed: number, cfg = {}) {
       expect(r.scoresAfter).toEqual(s.scores);
     }
   }
+  expect(s.violations).toEqual([]); // bots never break rules
   return { s, steps };
 }
 

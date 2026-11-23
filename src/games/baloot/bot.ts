@@ -1,6 +1,6 @@
 import { rankOf, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
 import type { BalootAction, BalootState } from './engine';
-import { balootEngine } from './engine';
+import { balootEngine, strictPlays } from './engine';
 import { beats, cardPoints, isHighestRemaining, isTrump, posFrom, strength, team, winningIndex, type Mode } from './rules';
 
 /** Rough Sun strength of a hand (aces and protected tens win tricks in Sun). */
@@ -114,11 +114,11 @@ export function balootBot(s: BalootState, seat: number): BalootAction {
       return chooseDouble(s, seat, legal);
     case 'playing': {
       if (legal.some((a) => a.type === 'declare')) return { type: 'declare' };
-      const cards = legal.flatMap((a) => (a.type === 'play' ? [a.card] : []));
-      return { type: 'play', card: choosePlay(s, seat, cards) };
+      // Bots always play by the rules, even when the table allows cheating.
+      return { type: 'play', card: choosePlay(s, seat, strictPlays(s, seat)) };
     }
     default:
-      return legal[0];
+      return legal.find((a) => a.type === 'nextRound') ?? legal[0];
   }
 }
 
@@ -127,4 +127,41 @@ export function balootBotDelay(s: BalootState, seat: number): number {
   if (s.phase === 'roundOver') return 2500;
   if (s.phase === 'bidding') return 700 + posFrom(s.dealer, seat) * 50;
   return 550 + (s.trick.length === 3 ? 350 : 0);
+}
+
+/**
+ * Rule breaks an observer can *prove* from cards seen on the table:
+ *  - Revoke: a player showed out of a suit, then later played that suit.
+ *  - Hokum: a player who had to trump (void, opponent winning with a plain card)
+ *    discarded instead, then later played a trump.
+ * Returns the seats of proven offenders on the opposing team.
+ */
+export function provenCheaters(s: BalootState, observer: number): number[] {
+  const c = s.contract;
+  if (!c) return [];
+  const tricks = [...s.tricks.map((t) => t.plays), ...(s.trick.length ? [s.trick] : [])];
+  const found = new Set<number>();
+  tricks.forEach((plays, ti) => {
+    const led = suitOf(plays[0].card);
+    plays.forEach((p, pi) => {
+      if (team(p.seat) === team(observer) || pi === 0 || suitOf(p.card) === led) return;
+      const later = tricks.slice(ti + 1).flatMap((x) => x.filter((q) => q.seat === p.seat).map((q) => q.card));
+      if (later.some((x) => suitOf(x) === led)) found.add(p.seat);
+      if (c.mode === 'hokum' && !isTrump(p.card, c.mode, c.trump)) {
+        const before = plays.slice(0, pi);
+        const w = before[winningIndex(before, c.mode, c.trump)];
+        const mustTrump = team(w.seat) !== team(p.seat) && !isTrump(w.card, c.mode, c.trump);
+        if (mustTrump && later.some((x) => isTrump(x, c.mode, c.trump))) found.add(p.seat);
+      }
+    });
+  });
+  return [...found].sort();
+}
+
+/** Out-of-turn bot reaction: call out a proven cheat. */
+export function balootBotInterrupt(s: BalootState, seat: number): BalootAction | null {
+  const options = balootEngine.legalActions(s, seat).filter((a) => a.type === 'accuse');
+  if (!options.length) return null;
+  const [target] = provenCheaters(s, seat);
+  return target === undefined ? null : { type: 'accuse', target };
 }

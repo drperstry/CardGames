@@ -60,6 +60,16 @@ const en = {
   language: 'العربية',
   leave: 'Leave',
   scoreSheet: 'Score sheet',
+  catchCheat: 'Catch cheat',
+  whoCheated: 'Who broke the rules?',
+  catchWarning: 'If you are wrong, their team wins this round.',
+  cancel: 'Cancel',
+  breaksRules: '⚠ Against the rules — tap again to play anyway (you can be caught)',
+  caughtBy: 'caught cheating by',
+  falseAccusation: 'False accusation by',
+  roundGoesTo: 'round goes to',
+  showResult: 'Show result',
+  cheatingCard: 'Illegal card',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -123,6 +133,16 @@ const ar: Record<StringKey, string> = {
   language: 'English',
   leave: 'خروج',
   scoreSheet: 'النشرة',
+  catchCheat: 'اكشف الغش',
+  whoCheated: 'مين غش؟',
+  catchWarning: 'إذا طلعت غلطان، الجولة تروح لفريقهم.',
+  cancel: 'إلغاء',
+  breaksRules: '⚠ هذي الورقة مخالفة — اضغط مرة ثانية لو تبي تلعبها (ممكن ينكشف عليك)',
+  caughtBy: 'انكشف غشه عن طريق',
+  falseAccusation: 'اتهام غلط من',
+  roundGoesTo: 'الجولة لـ',
+  showResult: 'النتيجة',
+  cheatingCard: 'ورقة مخالفة',
 };
 
 export type Lang = 'en' | 'ar';

@@ -64,6 +64,16 @@ Last trick +10. Totals: Sun 130, Hokum 162.
 6. **Kaboot** (all 8 tricks): 25 Hokum / 44 Sun (× multiplier) + winner's projects (×2 if doubled) + their Baloot.
 - Match to **152**; if both teams pass 152 the higher wins; an exact tie plays another hand. A won Qahwa wins the match.
 
+## Real-table mode: cheating and catching (house rule `allowCheating`, default on)
+At a real majlis nobody stops you from playing a wrong card — your opponents have to notice. The app mirrors that:
+- On your turn you may play **any** card. Cards that break the rules (not following suit, not trumping / over-trumping when required, leading trump in a locked double) get a red border and a warning before you confirm.
+- Every illegal play is recorded on the host only; other players' devices never receive it.
+- Any player may press **Catch cheat** and name an opponent — during play (after the first card) or on the round summary before the next deal. One accusation per round.
+- **Correct** (that opponent broke a rule this round): the round ends; the catching team takes the full round as if the buyer failed: 16/26 × multiplier + all scored projects (×2 if doubled) + Baloot. The cheaters get 0. The offending cards are revealed.
+- **Wrong**: the accused team takes the round the same way.
+- A won Qahwa or reaching 152 is only settled after the review window (the next dealer presses *Continue*).
+- Bots never cheat. They call out an opponent only on **proof visible on the table**: a revoke (showed out of a suit, later played it) or, in Hokum, discarding instead of trumping against an opponent's plain winning card and later playing a trump.
+
 ## Known simplifications / backlog
 - Projects are auto-detected; the player chooses *whether* to declare, not which subset.
 - Regional variants not yet offered: Ashkal in round 2 (Riyadh), third bidding round on an exposed Ace, Kawesh redeal.
