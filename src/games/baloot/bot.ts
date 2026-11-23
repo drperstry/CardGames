@@ -1,5 +1,6 @@
 import { rankOf, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import type { BalootAction, BalootState } from './engine';
+import type { BalootAction, BalootState, CheatKind } from './engine';
+import { sameAction } from '../../engine/types';
 import { balootEngine, strictPlays } from './engine';
 import { beats, cardPoints, isHighestRemaining, isTrump, posFrom, strength, team, winningIndex, type Mode } from './rules';
 
@@ -129,39 +130,57 @@ export function balootBotDelay(s: BalootState, seat: number): number {
   return 550 + (s.trick.length === 3 ? 350 : 0);
 }
 
+export interface ProvenCheat {
+  target: number;
+  trick: number;
+  card: Card;
+  kind: CheatKind;
+}
+
 /**
- * Rule breaks an observer can *prove* from cards seen on the table:
- *  - Revoke: a player showed out of a suit, then later played that suit.
- *  - Hokum: a player who had to trump (void, opponent winning with a plain card)
- *    discarded instead, then later played a trump.
- * Returns the seats of proven offenders on the opposing team.
+ * Exact rule breaks an observer can *prove* from public cards plus its own hand:
+ *  - revoke: a player showed out of a suit, then later played that suit.
+ *  - noTrump (Hokum): a player discarded against an opponent's plain winning card,
+ *    later played a trump, and every card of the led suit is accounted for
+ *    (so it can't have been a revoke instead).
  */
-export function provenCheaters(s: BalootState, observer: number): number[] {
+export function provenCheats(s: BalootState, observer: number): ProvenCheat[] {
   const c = s.contract;
   if (!c) return [];
   const tricks = [...s.tricks.map((t) => t.plays), ...(s.trick.length ? [s.trick] : [])];
-  const found = new Set<number>();
+  const seen = new Set<Card>([...tricks.flat().map((p) => p.card), ...s.hands[observer]]);
+  const out: ProvenCheat[] = [];
   tricks.forEach((plays, ti) => {
     const led = suitOf(plays[0].card);
     plays.forEach((p, pi) => {
       if (team(p.seat) === team(observer) || pi === 0 || suitOf(p.card) === led) return;
       const later = tricks.slice(ti + 1).flatMap((x) => x.filter((q) => q.seat === p.seat).map((q) => q.card));
-      if (later.some((x) => suitOf(x) === led)) found.add(p.seat);
-      if (c.mode === 'hokum' && !isTrump(p.card, c.mode, c.trump)) {
-        const before = plays.slice(0, pi);
-        const w = before[winningIndex(before, c.mode, c.trump)];
-        const mustTrump = team(w.seat) !== team(p.seat) && !isTrump(w.card, c.mode, c.trump);
-        if (mustTrump && later.some((x) => isTrump(x, c.mode, c.trump))) found.add(p.seat);
+      if (later.some((x) => suitOf(x) === led)) {
+        out.push({ target: p.seat, trick: ti, card: p.card, kind: 'revoke' });
+        return;
+      }
+      if (c.mode !== 'hokum' || isTrump(p.card, c.mode, c.trump)) return;
+      const before = plays.slice(0, pi);
+      const w = before[winningIndex(before, c.mode, c.trump)];
+      const mustTrump = team(w.seat) !== team(p.seat) && !isTrump(w.card, c.mode, c.trump);
+      // Any led-suit card the target played later would already have proved a revoke above,
+      // so if every led-suit card is visible somewhere, the target really was void.
+      const ledAccounted = (['7', '8', '9', 'T', 'J', 'Q', 'K', 'A'] as const).every((r) => seen.has(`${r}${led}` as Card));
+      if (mustTrump && ledAccounted && later.some((x) => isTrump(x, c.mode, c.trump))) {
+        out.push({ target: p.seat, trick: ti, card: p.card, kind: 'noTrump' });
       }
     });
   });
-  return [...found].sort();
+  return out;
 }
 
-/** Out-of-turn bot reaction: call out a proven cheat. */
+/** Out-of-turn bot reaction: call out a proven cheat, naming the exact play. */
 export function balootBotInterrupt(s: BalootState, seat: number): BalootAction | null {
   const options = balootEngine.legalActions(s, seat).filter((a) => a.type === 'accuse');
   if (!options.length) return null;
-  const [target] = provenCheaters(s, seat);
-  return target === undefined ? null : { type: 'accuse', target };
+  for (const p of provenCheats(s, seat)) {
+    const a: BalootAction = { type: 'accuse', target: p.target, trick: p.trick, card: p.card, kind: p.kind };
+    if (options.some((o) => sameAction(o, a))) return a;
+  }
+  return null;
 }

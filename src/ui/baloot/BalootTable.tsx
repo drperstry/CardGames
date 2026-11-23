@@ -482,10 +482,84 @@ function RoundSummary({
 
 // ───────────────────────── Catching cheats ─────────────────────────
 
+type Accuse = Extract<BalootAction, { type: 'accuse' }>;
+const CHEAT_LABEL: Record<Accuse['kind'], StringKey> = {
+  revoke: 'cheatRevoke',
+  noTrump: 'cheatNoTrump',
+  noOvertrump: 'cheatNoOvertrump',
+  lockedLead: 'cheatLockedLead',
+};
+
+/**
+ * Three-step accusation, like pointing at the table in real life:
+ * who cheated → which of their cards → what rule they broke.
+ */
 function CatchButton({ view, seats, onAction, inline }: { view: BalootView; seats: SeatInfo[]; onAction: (a: BalootAction) => void; inline?: boolean }) {
   const [open, setOpen] = useState(false);
-  const targets = view.legal.flatMap((a) => (a.type === 'accuse' ? [a.target] : []));
-  if (!targets.length) return null;
+  const [target, setTarget] = useState<number | null>(null);
+  const [play, setPlay] = useState<{ trick: number; card: Card } | null>(null);
+  const options = view.legal.filter((a): a is Accuse => a.type === 'accuse');
+  if (!options.length) return null;
+
+  const close = () => {
+    setOpen(false);
+    setTarget(null);
+    setPlay(null);
+  };
+  const name = (s: number) => seats[s]?.name || `#${s + 1}`;
+  const targets = [...new Set(options.map((o) => o.target))];
+  const plays = target === null ? [] : uniqBy(options.filter((o) => o.target === target), (o) => `${o.trick}:${o.card}`);
+  const kinds = play === null ? [] : options.filter((o) => o.target === target && o.trick === play.trick && o.card === play.card);
+
+  let title = t('whoCheated');
+  let body: React.ReactNode;
+  if (target === null) {
+    body = targets.map((s) => (
+      <Pressable key={s} style={({ pressed }) => [styles.accuseBtn, pressed && { opacity: 0.8 }]} onPress={() => setTarget(s)} accessibilityRole="button">
+        <Text style={styles.accuseText}>{name(s)}</Text>
+      </Pressable>
+    ));
+  } else if (play === null) {
+    title = `${name(target)} · ${t('whichCard')}`;
+    body = (
+      <View style={styles.playGrid}>
+        {plays.map((o) => (
+          <Pressable key={`${o.trick}:${o.card}`} onPress={() => setPlay({ trick: o.trick, card: o.card })} style={styles.playOption} accessibilityRole="button" accessibilityLabel={`${t('trick')} ${o.trick + 1}`}>
+            <PlayingCard card={o.card} width={46} />
+            <Text style={styles.playOptionText}>
+              {t('trick')} {o.trick + 1}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    );
+  } else {
+    title = t('whatCheat');
+    body = (
+      <>
+        <View style={{ alignItems: 'center', marginVertical: 6 }}>
+          <PlayingCard card={play.card} width={50} />
+          <Text style={styles.playOptionText}>
+            {name(target)} · {t('trick')} {play.trick + 1}
+          </Text>
+        </View>
+        {kinds.map((o) => (
+          <Pressable
+            key={o.kind}
+            style={({ pressed }) => [styles.accuseBtn, pressed && { opacity: 0.8 }]}
+            onPress={() => {
+              close();
+              onAction(o);
+            }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.accuseText}>{t(CHEAT_LABEL[o.kind])}</Text>
+          </Pressable>
+        ))}
+      </>
+    );
+  }
+
   return (
     <>
       <Pressable
@@ -499,32 +573,41 @@ function CatchButton({ view, seats, onAction, inline }: { view: BalootView; seat
       >
         <Text style={styles.catchText}>🚨 {t('catchCheat')}</Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t('whoCheated')}</Text>
+            <Text style={styles.modalTitle}>{title}</Text>
             <Text style={styles.waitText}>{t('catchWarning')}</Text>
-            {targets.map((target) => (
-              <Pressable
-                key={target}
-                style={({ pressed }) => [styles.accuseBtn, pressed && { opacity: 0.8 }]}
-                onPress={() => {
-                  setOpen(false);
-                  onAction({ type: 'accuse', target });
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={styles.accuseText}>{seats[target]?.name || `#${target + 1}`}</Text>
+            {body}
+            <View style={styles.wizardNav}>
+              {target !== null ? (
+                <Pressable
+                  style={styles.cancelBtn}
+                  onPress={() => (play ? setPlay(null) : setTarget(null))}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.cancelText}>‹ {t('back')}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable style={styles.cancelBtn} onPress={close} accessibilityRole="button">
+                <Text style={styles.cancelText}>{t('cancel')}</Text>
               </Pressable>
-            ))}
-            <Pressable style={styles.cancelBtn} onPress={() => setOpen(false)} accessibilityRole="button">
-              <Text style={styles.cancelText}>{t('cancel')}</Text>
-            </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
     </>
   );
+}
+
+function uniqBy<T>(xs: T[], key: (x: T) => string): T[] {
+  const seen = new Set<string>();
+  return xs.filter((x) => {
+    const k = key(x);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 function CheatBanner({ cheat, seats, myTeam }: { cheat: NonNullable<NonNullable<BalootView['lastRound']>['cheat']>; seats: SeatInfo[]; myTeam: number }) {
@@ -537,14 +620,12 @@ function CheatBanner({ cheat, seats, myTeam }: { cheat: NonNullable<NonNullable<
           ? `🚨 ${name(cheat.accused)} ${t('caughtBy')} ${name(cheat.accuser)}`
           : `${t('falseAccusation')} ${name(cheat.accuser)}`}
       </Text>
-      {cheat.caught ? (
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <Text style={styles.waitText}>{t('cheatingCard')}:</Text>
-          {cheat.evidence.map((v) => (
-            <PlayingCard key={v.card} card={v.card} width={30} />
-          ))}
-        </View>
-      ) : null}
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <PlayingCard card={cheat.claim.card} width={30} />
+        <Text style={styles.waitText}>
+          {t(CHEAT_LABEL[cheat.claim.kind])} · {t('trick')} {cheat.claim.trick + 1}
+        </Text>
+      </View>
       <Text style={styles.waitText}>
         {t('roundGoesTo')} {winnerTeam === myTeam ? t('us') : t('them')}
       </Text>
@@ -607,6 +688,10 @@ const styles = StyleSheet.create({
   accuseText: { color: '#fff', fontWeight: '800', fontSize: 16 },
   cancelBtn: { marginTop: 12, paddingVertical: 10, alignItems: 'center' },
   cancelText: { color: colors.textDim, fontSize: 15 },
+  wizardNav: { flexDirection: 'row', justifyContent: 'space-around' },
+  playGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12 },
+  playOption: { alignItems: 'center', gap: 4 },
+  playOptionText: { color: colors.textDim, fontSize: 12, marginTop: 4 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   modalCard: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   modalTitle: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 8 },

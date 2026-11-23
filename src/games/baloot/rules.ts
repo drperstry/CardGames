@@ -136,3 +136,62 @@ export function legalPlays(ctx: PlayContext): Card[] {
   }
   return trumps;
 }
+
+// ───────────────────────── Cheat types ─────────────────────────
+
+/**
+ * The ways a play can break the rules, as players call them out at the table:
+ * - revoke:      did not follow the led suit while holding it
+ * - noTrump:     void in the led suit, had to trump, discarded instead
+ * - noOvertrump: had to beat a winning trump (by following a trump lead or cutting) and didn't
+ * - lockedLead:  led a trump in a locked double while holding other suits
+ */
+export type CheatKind = 'revoke' | 'noTrump' | 'noOvertrump' | 'lockedLead';
+export const CHEAT_KINDS: readonly CheatKind[] = ['revoke', 'noTrump', 'noOvertrump', 'lockedLead'];
+
+/** Classify an illegal play (`card` must not be in `legalPlays(ctx)`). */
+export function classifyViolation(ctx: PlayContext, card: Card): CheatKind {
+  const { hand, plays, mode, trump } = ctx;
+  if (plays.length === 0) return 'lockedLead';
+  const led = suitOf(plays[0].card);
+  const holdsLed = hand.some((c) => suitOf(c) === led);
+  if (holdsLed && suitOf(card) !== led) return 'revoke';
+  if (suitOf(card) === led) return 'noOvertrump'; // followed a trump lead without beating it
+  const winner = plays[winningIndex(plays, mode, trump)];
+  if (isTrump(card, mode, trump)) return 'noOvertrump'; // cut, but under an opponent's trump
+  return isTrump(winner.card, mode, trump) ? 'noOvertrump' : 'noTrump';
+}
+
+/**
+ * Which accusations make sense for a play, judging only from what everybody saw
+ * (the cards already in the trick when it was played). The UI offers only these.
+ */
+export function plausibleCheats(
+  before: readonly Play[],
+  seat: number,
+  card: Card,
+  mode: Mode,
+  trump: Suit | null,
+  locked: boolean,
+): CheatKind[] {
+  if (before.length === 0) return mode === 'hokum' && locked && isTrump(card, mode, trump) ? ['lockedLead'] : [];
+  const led = suitOf(before[0].card);
+  const winner = before[winningIndex(before, mode, trump)];
+  const opponentWinning = team(winner.seat) !== team(seat);
+  const winnerTrump = isTrump(winner.card, mode, trump);
+  const beat = beats(card, winner.card, led, mode, trump);
+  if (suitOf(card) === led) {
+    // Following suit is only questionable on a trump lead that failed to beat an opponent.
+    return mode === 'hokum' && led === trump && opponentWinning && !beat ? ['noOvertrump'] : [];
+  }
+  const out: CheatKind[] = ['revoke'];
+  if (mode !== 'hokum') return out;
+  if (!isTrump(card, mode, trump)) {
+    if (!winnerTrump) {
+      // Must cut an opponent; the third hand must also cut a partner's non-Ace lead.
+      const thirdHandRule = !opponentWinning && before.length === 2 && winningIndex(before, mode, trump) === 0;
+      if (opponentWinning || thirdHandRule) out.push('noTrump');
+    } else if (opponentWinning) out.push('noOvertrump');
+  } else if (winnerTrump && opponentWinning && !beat) out.push('noOvertrump');
+  return out;
+}

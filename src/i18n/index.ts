@@ -70,6 +70,14 @@ const en = {
   roundGoesTo: 'round goes to',
   showResult: 'Show result',
   cheatingCard: 'Illegal card',
+  whichCard: 'which card?',
+  whatCheat: 'What did they do?',
+  trick: 'Trick',
+  back: 'Back',
+  cheatRevoke: "Didn't follow suit (had it)",
+  cheatNoTrump: "Didn't trump when they had to",
+  cheatNoOvertrump: "Didn't over-trump",
+  cheatLockedLead: 'Led trump in a locked double',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -143,6 +151,14 @@ const ar: Record<StringKey, string> = {
   roundGoesTo: 'الجولة لـ',
   showResult: 'النتيجة',
   cheatingCard: 'ورقة مخالفة',
+  whichCard: 'أي ورقة؟',
+  whatCheat: 'وش الغش؟',
+  trick: 'الأكلة',
+  back: 'رجوع',
+  cheatRevoke: 'ما لعب من اللون وهو عنده',
+  cheatNoTrump: 'ما دق حكم وهو مجبور',
+  cheatNoOvertrump: 'ما كبّر على الحكم',
+  cheatLockedLead: 'فتح بالحكم والدبل مقفول',
 };
 
 export type Lang = 'en' | 'ar';

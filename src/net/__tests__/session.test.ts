@@ -110,7 +110,7 @@ describe('bot interrupts', () => {
       // Test double: bot 1 accuses as soon as anyone on the other team has cheated.
       botInterrupt: (st, seat) => {
         const v = st.violations.find((x) => x.seat % 2 !== seat % 2);
-        return seat === 1 && v ? { type: 'accuse' as const, target: v.seat } : null;
+        return seat === 1 && v ? { type: 'accuse' as const, target: v.seat, trick: v.trick, card: v.card, kind: v.kind } : null;
       },
     });
     const me = connect(session, 'Me');

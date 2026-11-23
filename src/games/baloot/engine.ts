@@ -13,13 +13,16 @@ import {
 import {
   BALOOT_RANKS,
   cardPoints,
+  classifyViolation,
   legalPlays,
+  plausibleCheats,
   nextSeat,
   partnerOf,
   posFrom,
   team,
   winningIndex,
   type Mode,
+  type CheatKind,
   type Play,
 } from './rules';
 import { scoreRound, TOTAL_GAME_POINTS, type RoundScore } from './scoring';
@@ -55,8 +58,11 @@ export type BalootAction =
   | { type: 'double'; call: DoubleCall; locked?: boolean }
   | { type: 'declare' }
   | { type: 'play'; card: Card }
-  /** Call out an opponent for breaking a play rule this round (allowed out of turn). */
-  | { type: 'accuse'; target: number }
+  /**
+   * Call out an opponent for a specific rule break this round (allowed out of turn):
+   * which of their plays (trick index + card) and what kind of cheat it was.
+   */
+  | { type: 'accuse'; target: number; trick: number; card: Card; kind: CheatKind }
   | { type: 'nextRound' };
 
 /** A rule-breaking play. Kept in host state only; never sent to clients until caught. */
@@ -64,12 +70,15 @@ export interface Violation {
   seat: number;
   trick: number;
   card: Card;
+  kind: CheatKind;
 }
 
 export interface CheatOutcome {
   accuser: number;
   accused: number;
   caught: boolean;
+  /** Exactly what the accuser claimed. */
+  claim: { trick: number; card: Card; kind: CheatKind };
   /** The offending plays revealed when caught. */
   evidence: Violation[];
   /** True if the accusation stopped the round before all 8 tricks were played. */
@@ -433,16 +442,12 @@ function playedCards(s: BalootState): Card[] {
 
 /** Cards a seat may play by the rules right now (ignores the cheating house rule). */
 export function strictPlays(s: BalootState, seat: number): Card[] {
+  return legalPlays(playContext(s, seat));
+}
+
+function playContext(s: BalootState, seat: number) {
   const c = s.contract!;
-  return legalPlays({
-    hand: s.hands[seat],
-    plays: s.trick,
-    seat,
-    mode: c.mode,
-    trump: c.trump,
-    locked: c.locked,
-    played: playedCards(s),
-  });
+  return { hand: s.hands[seat], plays: s.trick, seat, mode: c.mode, trump: c.trump, locked: c.locked, played: playedCards(s) };
 }
 
 function playOptions(s: BalootState, seat: number): BalootAction[] {
@@ -465,9 +470,10 @@ function canDeclare(s: BalootState, seat: number) {
 
 function applyPlay(s: BalootState, seat: number, card: Card): BalootState {
   const c = s.contract!;
-  const violations = strictPlays(s, seat).includes(card)
+  const ctx = playContext(s, seat);
+  const violations = legalPlays(ctx).includes(card)
     ? s.violations
-    : [...s.violations, { seat, trick: s.tricks.length, card }];
+    : [...s.violations, { seat, trick: s.tricks.length, card, kind: classifyViolation(ctx, card) }];
   const hands = s.hands.map((h, i) => (i === seat ? removeCard(h, card) : h));
   const trick = [...s.trick, { seat, card }];
   let balootAnnounced = s.balootAnnounced;
@@ -570,16 +576,32 @@ function accuseOptions(s: BalootState, seat: number): BalootAction[] {
   const open =
     (s.phase === 'playing' && anyPlayed) || (s.phase === 'roundOver' && s.lastRound !== null && s.lastRound.cheat === null);
   if (!open) return [];
-  return [1, 3].map((d) => ({ type: 'accuse' as const, target: (seat + d) % 4 }));
+  const c = s.contract!;
+  const out: BalootAction[] = [];
+  const tricks = [...s.tricks.map((t) => t.plays), ...(s.trick.length ? [s.trick] : [])];
+  tricks.forEach((plays, trick) => {
+    plays.forEach((p, i) => {
+      if (team(p.seat) === team(seat)) return;
+      for (const kind of plausibleCheats(plays.slice(0, i), p.seat, p.card, c.mode, c.trump, c.locked)) {
+        out.push({ type: 'accuse', target: p.seat, trick, card: p.card, kind });
+      }
+    });
+  });
+  return out;
 }
 
 /**
  * Resolve an accusation. Correct → the accusing team takes the whole round
  * (like a Khasara against the cheaters); wrong → the accused team takes it.
  */
-function applyAccuse(s: BalootState, accuser: number, target: number): BalootState {
+function applyAccuse(s: BalootState, accuser: number, a: Extract<BalootAction, { type: 'accuse' }>): BalootState {
   const c = s.contract!;
-  const evidence = s.violations.filter((v) => v.seat === target);
+  const { target } = a;
+  const claim = { trick: a.trick, card: a.card, kind: a.kind };
+  // The claim must match the actual offence exactly: same play and same kind of cheat.
+  const evidence = s.violations.filter(
+    (v) => v.seat === target && v.trick === a.trick && v.card === a.card && v.kind === a.kind,
+  );
   const caught = evidence.length > 0;
   const winner = caught ? team(accuser) : team(target);
   const midRound = s.phase === 'playing';
@@ -618,7 +640,7 @@ function applyAccuse(s: BalootState, accuser: number, target: number): BalootSta
     baloot,
     scoresBefore,
     scoresAfter: scores,
-    cheat: { accuser, accused: target, caught, evidence, midRound },
+    cheat: { accuser, accused: target, caught, claim, evidence, midRound },
   };
   const history = midRound ? [...s.history, summary] : [...s.history.slice(0, -1), summary];
   return {
@@ -673,7 +695,7 @@ function apply(s: BalootState, seat: number, a: BalootAction): BalootState {
     case 'play':
       return applyPlay(s, seat, a.card);
     case 'accuse':
-      return applyAccuse(s, seat, a.target);
+      return applyAccuse(s, seat, a);
     case 'nextRound':
       return nextRoundOrEnd(s);
   }
@@ -782,3 +804,4 @@ export const balootEngine: GameEngine<BalootState, BalootAction, BalootView, Par
 };
 
 export { TOTAL_GAME_POINTS };
+export type { CheatKind };

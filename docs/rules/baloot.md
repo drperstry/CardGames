@@ -68,11 +68,19 @@ Last trick +10. Totals: Sun 130, Hokum 162.
 At a real majlis nobody stops you from playing a wrong card — your opponents have to notice. The app mirrors that:
 - On your turn you may play **any** card. Cards that break the rules (not following suit, not trumping / over-trumping when required, leading trump in a locked double) get a red border and a warning before you confirm.
 - Every illegal play is recorded on the host only; other players' devices never receive it.
-- Any player may press **Catch cheat** and name an opponent — during play (after the first card) or on the round summary before the next deal. One accusation per round.
-- **Correct** (that opponent broke a rule this round): the round ends; the catching team takes the full round as if the buyer failed: 16/26 × multiplier + all scored projects (×2 if doubled) + Baloot. The cheaters get 0. The offending cards are revealed.
-- **Wrong**: the accused team takes the round the same way.
+- Any player may press **Catch cheat** — during play (after the first card) or on the round summary before the next deal. One accusation per round. Like pointing at the table, the accuser must say exactly what happened:
+  1. **Who** — one of the two opponents.
+  2. **Which card** — one of that player's plays this round (shown with its trick number).
+  3. **What they did** — the type of cheat:
+     - *Didn't follow suit* (revoke): played another suit while holding the led suit.
+     - *Didn't trump* (Hokum): void in the led suit and had to cut, but discarded.
+     - *Didn't over-trump* (Hokum): had to beat a winning trump (following a trump lead, or cutting over an opponent's trump) and didn't.
+     - *Led trump in a locked double*.
+  Only options that are plausible from what was visible on the table are offered (e.g. a card that followed suit in Sun can't be accused).
+- **Correct** (that exact play broke that exact rule): the round ends; the catching team takes the full round as if the buyer failed: 16/26 × multiplier + all scored projects (×2 if doubled) + Baloot. The cheaters get 0.
+- **Wrong** — wrong player, wrong card, *or* the right card with the wrong type of cheat: the accused team takes the round the same way.
 - A won Qahwa or reaching 152 is only settled after the review window (the next dealer presses *Continue*).
-- Bots never cheat. They call out an opponent only on **proof visible on the table**: a revoke (showed out of a suit, later played it) or, in Hokum, discarding instead of trumping against an opponent's plain winning card and later playing a trump.
+- Bots never cheat. They call out an opponent only on **proof** from the table and their own hand, naming the exact play: a revoke (showed out of a suit, later played it), or in Hokum a failure to trump (discarded against an opponent's plain winning card, later played a trump, and every card of the led suit is accounted for so it can't have been a revoke instead).
 
 ## Known simplifications / backlog
 - Projects are auto-detected; the player chooses *whether* to declare, not which subset.
