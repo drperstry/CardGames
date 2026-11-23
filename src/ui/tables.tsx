@@ -1,0 +1,18 @@
+import type { ComponentType } from 'react';
+import type { SeatInfo } from '../net/protocol';
+import { BalootTable } from './baloot/BalootTable';
+import { TarneebTable } from './tarneeb/TarneebTable';
+
+/** Props every game's table view receives. */
+export interface TableViewProps {
+  view: any;
+  seats: SeatInfo[];
+  onAction: (a: any) => void;
+  onLeave: () => void;
+}
+
+/** Game id → table UI. Add new games here and in src/games/registry.ts. */
+export const TABLE_VIEWS: Record<string, ComponentType<TableViewProps>> = {
+  baloot: BalootTable,
+  tarneeb: TarneebTable,
+};

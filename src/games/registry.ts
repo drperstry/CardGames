@@ -1,0 +1,44 @@
+import type { GameEngine } from '../engine/types';
+import { getSettings } from '../settings';
+import { balootBot, balootBotDelay, balootBotInterrupt } from './baloot/bot';
+import { balootEngine } from './baloot/engine';
+import { tarneebBot, tarneebBotDelay } from './tarneeb/bot';
+import { tarneebEngine } from './tarneeb/engine';
+
+/** Everything the host needs to run a game. UI lives separately in src/ui/tables.tsx. */
+export interface GameDef {
+  id: string;
+  seatCount: number;
+  engine: GameEngine<any, any, any, any>;
+  bot: (state: any, seat: number) => any;
+  botDelayMs?: (state: any, seat: number) => number;
+  botInterrupt?: (state: any, seat: number) => any | null;
+  /** Engine config for a new table (house rules from settings). */
+  config: () => object;
+}
+
+export const GAME_DEFS: Record<string, GameDef> = {
+  baloot: {
+    id: 'baloot',
+    seatCount: 4,
+    engine: balootEngine,
+    bot: balootBot,
+    botDelayMs: balootBotDelay,
+    botInterrupt: balootBotInterrupt,
+    config: () => ({ ...getSettings().baloot }),
+  },
+  tarneeb: {
+    id: 'tarneeb',
+    seatCount: 4,
+    engine: tarneebEngine,
+    bot: tarneebBot,
+    botDelayMs: tarneebBotDelay,
+    config: () => ({ ...getSettings().tarneeb }),
+  },
+};
+
+export function getGameDef(id: string): GameDef {
+  const def = GAME_DEFS[id];
+  if (!def) throw new Error(`Unknown game ${id}`);
+  return def;
+}

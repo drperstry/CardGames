@@ -41,10 +41,17 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [ ] P1 Explicit "Ekka" call + "Sawa" (claim remaining tricks) as in real play
   - [ ] P2 Let the declaring player choose which projects to declare (currently best combination auto-picked)
   - [ ] P2 Timeline of the round (who bid what) + full match score sheet ("النشرة") screen
-- [ ] **P0 Tarneeb** (Levant): bid 7–13, bidder names trump, 41 target — next game to add
-- [ ] P1 Trix (Kingdoms): King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
+- [x] **Tarneeb** (Levant) — 2026-11-23 (see `docs/rules/tarneeb.md`): 7–13 auction with permanent passes, declarer names trump and leads, follow-suit play, pagat/Jawaker scoring (Kaboot 16, 13-bid ±26/−16), target 31/41/51/61, house rules (dealer must bid, double on failed 13), heuristic bot, table UI. 21 tests.
+  - [ ] P1 No-trump contracts; Egyptian variant (suit bids + double); one-bid Lebanese auction
+  - [ ] P2 Real-table cheating mode (revokes) shared with Baloot
+  - [ ] P2 Smarter bot: card counting, partner-aware bidding
+- [ ] **P0 Trix (Kingdoms)** — next game to add: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
 - [ ] P2 Hand / Hand Saudi (Rummy family), Estimation, Kout Bo 6, 400 (Lebanon)
 - [ ] P3 Basra, Spades, Hearts, Konkan, Solitaire
+
+### Platform
+- [x] Game registry (`src/games/registry.ts`) + table view registry (`src/ui/tables.tsx`); generic lobby (`src/ui/GameLobby.tsx`) and `/table` route — adding a game = engine + bot + table view + 2 registry lines — 2026-11-23
+- [x] Shared table pieces (`src/ui/table/shared.tsx`): seat badges, trick area, lingering last trick, score chips — 2026-11-23
 
 ### Multiplayer
 - [x] Host-authoritative `HostSession`: seats, reconnect tokens, bots fill open/disconnected seats, per-seat views — 2026-11-23
@@ -84,6 +91,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-23 — Run 5 (Tarneeb):** Second game: Tarneeb engine, bot, 21 tests, table UI and lobby with house rules. Refactored to a game registry, generic lobby/table route and shared table components. 98 tests total.
 - **2026-11-23 — Run 4 (setup & deployment):** Setup and deployment guides; EAS profiles; relay made production-ready (health check, rate limits, Docker, Fly.io); auto-reconnect for online players; persisted settings and lobby house-rule toggles; ESLint added to CI. 77 tests.
 - **2026-11-23 — Run 3 (user request: exact cheat claims):** Accusations now name the exact offence: who → which of their cards (trick #) → what they did (didn't follow suit / didn't trump / didn't over-trump / led trump in a locked double). The engine classifies every illegal play; only an exact match of play and type counts as a catch. Only plausible options are offered. Bots name the exact play and only accuse with proof. Three-step catch picker in the UI; summary shows the claim. 75 tests.
 - **2026-11-23 — Run 2 (user request: cheating & catching):** Baloot "real-table mode" (default on). Engine records illegal plays secretly; `accuse` action for any player against an opponent during play or in the round-summary review window; penalty scoring for correct/false accusations incl. multipliers, projects and Baloot; match end deferred until after review. Bots stay honest and catch provable revokes / failures to trump via new `HostSession` bot interrupts. UI: red-bordered warning on rule-breaking cards, 🚨 Catch button with opponent picker, cheat banner with revealed cards. 12 new tests (73 total).

@@ -13,6 +13,8 @@ export interface TableSnapshot<View> {
   emotes: { seat: number; id: string; at: number }[];
   /** Reconnect attempts made since the last drop. */
   attempts: number;
+  /** Game the host is running (from `welcome`). */
+  gameId: string | null;
 }
 
 export interface TableClientOptions {
@@ -48,6 +50,7 @@ export class TableClient<View, Action> {
     chat: [],
     emotes: [],
     attempts: 0,
+    gameId: null,
   };
   private listeners = new Set<(s: TableSnapshot<View>) => void>();
   private seq = 0;
@@ -80,7 +83,7 @@ export class TableClient<View, Action> {
       if (conn !== this.conn) return; // stale link
       switch (m.t) {
         case 'welcome':
-          return this.set({ status: 'seated', seat: m.seat, token: m.token, attempts: 0, error: null });
+          return this.set({ status: 'seated', seat: m.seat, token: m.token, attempts: 0, error: null, gameId: m.gameId });
         case 'state':
           return this.set({ view: m.view as View, pending: m.pending, seats: m.seats });
         case 'error':

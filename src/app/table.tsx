@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useLang } from '../../i18n';
-import { leaveTable, startHostedGame, useTable } from '../../net/tableStore';
-import { BalootTable } from '../../ui/baloot/BalootTable';
-import { colors, radius } from '../../ui/theme';
+import { useLang } from '../i18n';
+import { leaveTable, startHostedGame, useTable } from '../net/tableStore';
+import { TABLE_VIEWS } from '../ui/tables';
+import { colors, radius } from '../ui/theme';
 
 export default function TableScreen() {
   const { t } = useLang();
@@ -61,6 +61,17 @@ export default function TableScreen() {
     );
   }
 
+  // When joining, the host decides the game.
+  const GameTable = TABLE_VIEWS[snap.gameId ?? table.gameId];
+  if (!GameTable) {
+    return (
+      <Center>
+        <Text style={styles.dim}>{t('updateRequired')}</Text>
+        <Btn label={t('backHome')} onPress={leave} />
+      </Center>
+    );
+  }
+
   if (!snap.view) {
     return (
       <Center>
@@ -73,7 +84,7 @@ export default function TableScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <BalootTable view={snap.view} seats={snap.seats} onAction={(a) => table.client.act(a)} onLeave={leave} />
+      <GameTable view={snap.view} seats={snap.seats} onAction={(a: unknown) => table.client.act(a)} onLeave={leave} />
       {snap.status === 'reconnecting' ? (
         <View style={styles.reconnecting} pointerEvents="box-none">
           <ActivityIndicator color={colors.ink} />

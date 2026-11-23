@@ -9,10 +9,9 @@ import { team } from '../../games/baloot/rules';
 import { t, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { PlayingCard } from '../PlayingCard';
+import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, useTimer } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 
-type Pos = 'bottom' | 'right' | 'top' | 'left';
-const POS: Pos[] = ['bottom', 'right', 'top', 'left'];
 
 export interface BalootTableProps {
   view: BalootView;
@@ -122,16 +121,6 @@ function ScoreBar({ view, myTeam, onLeave }: { view: BalootView; myTeam: number;
   );
 }
 
-function ScoreChip({ label, value, color, tricks }: { label: string; value: number; color: string; tricks: number | null }) {
-  return (
-    <View style={[styles.chip, { borderColor: color }]}>
-      <Text style={[styles.chipLabel, { color }]}>{label}</Text>
-      <Text style={styles.chipValue}>{value}</Text>
-      {tricks !== null ? <Text style={styles.chipTricks}>· {tricks}</Text> : null}
-    </View>
-  );
-}
-
 // ───────────────────────── Seats ─────────────────────────
 
 function lastBidOf(bids: BidRecord[], seat: number, phase: BalootView['phase']): string | null {
@@ -141,113 +130,7 @@ function lastBidOf(bids: BidRecord[], seat: number, phase: BalootView['phase']):
   return b.call === 'hokum' && b.round === 2 ? `${t('hokum')} ${SUIT_SYMBOL[b.suit!]}` : t(b.call as StringKey);
 }
 
-function SeatBadge(props: {
-  pos: Pos;
-  info?: SeatInfo;
-  count: number;
-  isTurn: boolean;
-  isDealer: boolean;
-  lastBid: string | null;
-  shownCards: Card[] | null;
-  isDeclarer: boolean;
-}) {
-  const { pos, info, count, isTurn, isDealer, lastBid, shownCards, isDeclarer } = props;
-  const posStyle = pos === 'top' ? styles.seatTop : pos === 'left' ? styles.seatLeft : styles.seatRight;
-  return (
-    <View style={[styles.seat, posStyle]}>
-      <View style={[styles.avatar, isTurn && styles.avatarTurn]}>
-        <Text style={styles.avatarText}>{(info?.name || '?').slice(0, 1).toUpperCase()}</Text>
-        {isDealer ? <Text style={styles.dealerChip}>D</Text> : null}
-      </View>
-      <Text style={styles.seatName} numberOfLines={1}>
-        {info?.name || '…'}
-        {info?.kind === 'bot' ? ' 🤖' : ''}
-        {info && !info.connected ? ` · ${t('disconnected')}` : ''}
-      </Text>
-      <View style={styles.backs}>
-        {Array.from({ length: Math.min(count, 8) }).map((_, i) => (
-          <View key={i} style={[styles.miniBack, { marginLeft: i ? -9 : 0 }]} />
-        ))}
-      </View>
-      {isDeclarer ? <Text style={styles.declarerTag}>★</Text> : null}
-      {lastBid ? (
-        <Animated.View entering={ZoomIn} style={styles.bubble}>
-          <Text style={styles.bubbleText}>{lastBid}</Text>
-        </Animated.View>
-      ) : null}
-      {shownCards ? (
-        <View style={styles.shown}>
-          {shownCards.map((c) => (
-            <PlayingCard key={c} card={c} width={26} style={{ marginLeft: -6 }} />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 // ───────────────────────── Trick ─────────────────────────
-
-/** Keep the completed trick visible briefly, like players glancing at it before it's collected. */
-function useLingeringTrick(view: BalootView) {
-  const [linger, setLinger] = useState<BalootView['trick'] | null>(null);
-  const n = view.tricksWon[0] + view.tricksWon[1];
-  const lastCount = useRef(n);
-  const timer = useTimer();
-  useEffect(() => {
-    if (n > lastCount.current && view.lastTrick) {
-      setLinger(view.lastTrick.plays);
-      timer.set(() => setLinger(null), 1100);
-    }
-    lastCount.current = n;
-  }, [n, view.lastTrick, timer]);
-  if (view.phase !== 'playing') return view.trick;
-  return view.trick.length ? view.trick : linger ?? [];
-}
-
-/** A single timeout that survives re-renders and is cleared on unmount. */
-function useTimer() {
-  const ref = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const api = useMemo(
-    () => ({
-      set(fn: () => void, ms: number) {
-        if (ref.current) clearTimeout(ref.current);
-        ref.current = setTimeout(fn, ms);
-      },
-    }),
-    [],
-  );
-  useEffect(() => () => {
-    if (ref.current) clearTimeout(ref.current);
-  }, []);
-  return api;
-}
-
-function TrickArea({ plays, rel, cardWidth }: { plays: BalootView['trick']; rel: (s: number) => Pos; cardWidth: number }) {
-  // Each card lands in front of the player who played it, slightly tilted like a real table.
-  const offsets: Record<Pos, { x: number; y: number; r: string }> = {
-    bottom: { x: 0, y: cardWidth * 0.62, r: '-3deg' },
-    top: { x: 0, y: -cardWidth * 0.62, r: '4deg' },
-    left: { x: -cardWidth * 0.95, y: 0, r: '-8deg' },
-    right: { x: cardWidth * 0.95, y: 0, r: '7deg' },
-  };
-  return (
-    <View style={{ width: cardWidth * 3.4, height: cardWidth * 3.8, alignItems: 'center', justifyContent: 'center' }}>
-      {plays.map((p) => {
-        const o = offsets[rel(p.seat)];
-        return (
-          <Animated.View
-            key={p.card}
-            entering={ZoomIn.duration(220)}
-            style={{ position: 'absolute', transform: [{ translateX: o.x }, { translateY: o.y }, { rotate: o.r }] }}
-          >
-            <PlayingCard card={p.card} width={cardWidth} />
-          </Animated.View>
-        );
-      })}
-    </View>
-  );
-}
 
 // ───────────────────────── Actions ─────────────────────────
 

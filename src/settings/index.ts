@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { BalootConfig } from '../games/baloot/engine';
+import type { TarneebConfig } from '../games/tarneeb/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -7,11 +8,14 @@ export const DEFAULT_RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL || 'ws://loca
 
 export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubling' | 'firstLead' | 'targetScore'>;
 
+export type TarneebHouseRules = Pick<TarneebConfig, 'targetScore' | 'dealerMustBid' | 'doubleOnFailedThirteen'>;
+
 export interface Settings {
   name: string;
   lang: 'en' | 'ar' | null; // null = follow the device
   relayUrl: string;
   baloot: BalootHouseRules;
+  tarneeb: TarneebHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -19,6 +23,7 @@ const DEFAULTS: Settings = {
   lang: null,
   relayUrl: DEFAULT_RELAY_URL,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
+  tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -28,7 +33,12 @@ function load(): Settings {
   if (!raw) return DEFAULTS;
   try {
     const parsed = JSON.parse(raw) as Partial<Settings>;
-    return { ...DEFAULTS, ...parsed, baloot: { ...DEFAULTS.baloot, ...(parsed.baloot ?? {}) } };
+    return {
+      ...DEFAULTS,
+      ...parsed,
+      baloot: { ...DEFAULTS.baloot, ...(parsed.baloot ?? {}) },
+      tarneeb: { ...DEFAULTS.tarneeb, ...(parsed.tarneeb ?? {}) },
+    };
   } catch {
     return DEFAULTS;
   }

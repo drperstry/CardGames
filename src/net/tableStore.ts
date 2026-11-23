@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { balootBot, balootBotDelay, balootBotInterrupt } from '../games/baloot/bot';
-import { balootEngine, type BalootAction, type BalootView } from '../games/baloot/engine';
+import { getGameDef } from '../games/registry';
 import { randomSeed } from '../engine/rng';
 import { DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
 import { HostSession } from './hostSession';
@@ -15,8 +14,10 @@ import { TableClient, type TableSnapshot } from './tableClient';
  */
 interface ActiveTable {
   kind: 'bots' | 'host' | 'join';
-  client: TableClient<BalootView, BalootAction>;
-  session?: HostSession<any, BalootAction, BalootView, any>;
+  /** Game chosen in the lobby. When joining, the host's game (from `welcome`) wins. */
+  gameId: string;
+  client: TableClient<any, any>;
+  session?: HostSession<any, any, any, any>;
   relay?: RelayHost;
   roomCode?: string;
   started: boolean;
@@ -33,19 +34,20 @@ const bump = () => {
 export const getRelayUrl = () => getSettings().relayUrl;
 export const setRelayUrl = (u: string) => updateSettings({ relayUrl: u.trim() || DEFAULT_RELAY_URL });
 
-function newHostSession() {
-  return new HostSession(balootEngine, { ...getSettings().baloot }, randomSeed(), {
-    seatCount: 4,
-    bot: balootBot,
-    botDelayMs: balootBotDelay,
-    botInterrupt: balootBotInterrupt,
+function newHostSession(gameId: string) {
+  const def = getGameDef(gameId);
+  return new HostSession(def.engine, def.config(), randomSeed(), {
+    seatCount: def.seatCount,
+    bot: def.bot,
+    botDelayMs: def.botDelayMs,
+    botInterrupt: def.botInterrupt,
   });
 }
 
-function attachLocalPlayer(session: HostSession<any, BalootAction, BalootView, any>, name: string) {
+function attachLocalPlayer(session: HostSession<any, any, any, any>, name: string) {
   const [clientEnd, hostEnd] = createLoopbackPair<ClientMsg, HostMsg>();
   session.attach(hostEnd);
-  const client = new TableClient<BalootView, BalootAction>(clientEnd, name, { preferredSeat: 0 });
+  const client = new TableClient<any, any>(clientEnd, name, { preferredSeat: 0 });
   client.subscribe(bump);
   return client;
 }
@@ -59,22 +61,22 @@ export function leaveTable() {
   bump();
 }
 
-export function startBotTable(name: string) {
+export function startBotTable(gameId: string, name: string) {
   leaveTable();
-  const session = newHostSession();
+  const session = newHostSession(gameId);
   const client = attachLocalPlayer(session, name);
-  active = { kind: 'bots', client, session, started: true };
+  active = { kind: 'bots', gameId, client, session, started: true };
   // Start after the hello is processed so the human gets seat 0.
   setTimeout(() => session.start(), 0);
   bump();
 }
 
-export async function hostOnlineTable(name: string): Promise<string> {
+export async function hostOnlineTable(gameId: string, name: string): Promise<string> {
   leaveTable();
-  const session = newHostSession();
+  const session = newHostSession(gameId);
   const client = attachLocalPlayer(session, name);
   const relay = hostOnRelay(getRelayUrl(), (conn) => session.attach(conn));
-  active = { kind: 'host', client, session, relay, started: false };
+  active = { kind: 'host', gameId, client, session, relay, started: false };
   bump();
   try {
     const code = await relay.code;
@@ -96,19 +98,19 @@ export function startHostedGame() {
   bump();
 }
 
-export function joinOnlineTable(name: string, code: string) {
+export function joinOnlineTable(gameId: string, name: string, code: string) {
   leaveTable();
   const url = getRelayUrl();
   // A factory (not a single socket) so the client can reconnect and reclaim its seat after a drop.
-  const client = new TableClient<BalootView, BalootAction>(() => joinOnRelay(url, code), name);
+  const client = new TableClient<any, any>(() => joinOnRelay(url, code), name);
   client.subscribe(bump);
-  active = { kind: 'join', client, roomCode: code.toUpperCase(), started: true };
+  active = { kind: 'join', gameId, client, roomCode: code.toUpperCase(), started: true };
   bump();
 }
 
 export interface TableState {
   table: ActiveTable | null;
-  snap: TableSnapshot<BalootView> | null;
+  snap: TableSnapshot<any> | null;
 }
 
 let cached: { v: number; s: TableState } = { v: -1, s: { table: null, snap: null } };
