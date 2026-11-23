@@ -1,0 +1,227 @@
+import { IllegalActionError, sameAction, type GameEngine } from '../engine/types';
+import {
+  PROTOCOL_VERSION,
+  parseClientMsg,
+  type HostMsg,
+  type HostSideConnection,
+  type SeatInfo,
+} from './protocol';
+
+export type BotPolicy<State, Action> = (state: State, seat: number) => Action;
+
+export interface Scheduler {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+const realScheduler: Scheduler = {
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+};
+
+interface SeatSlot {
+  name: string;
+  kind: 'human' | 'bot' | 'open';
+  token?: string;
+  conn?: HostSideConnection;
+}
+
+export interface HostSessionOptions<State, Action> {
+  seatCount: number;
+  bot: BotPolicy<State, Action>;
+  /** Delay before a bot acts, so play feels human. */
+  botDelayMs?: (state: State, seat: number) => number;
+  /** Fill seats that are still open with bots when the game starts. */
+  scheduler?: Scheduler;
+  makeToken?: () => string;
+  onStateChange?: (state: State) => void;
+}
+
+/**
+ * Host-authoritative table. Owns the engine state, validates every action, and
+ * sends each connected seat only its own view. Bots take over open seats and
+ * seats whose human disconnected (they can reclaim the seat with their token).
+ */
+export class HostSession<State, Action, View, Config = unknown> {
+  private state: State;
+  private seq = 0;
+  private seats: SeatSlot[];
+  private botTimer: unknown = null;
+  private readonly scheduler: Scheduler;
+  private started = false;
+  private readonly makeToken: () => string;
+
+  constructor(
+    private readonly engine: GameEngine<State, Action, View, Config>,
+    config: Config,
+    seed: number,
+    private readonly opts: HostSessionOptions<State, Action>,
+  ) {
+    this.state = engine.init(config, seed);
+    this.seats = Array.from({ length: opts.seatCount }, () => ({ name: '', kind: 'open' as const }));
+    this.scheduler = opts.scheduler ?? realScheduler;
+    let n = 0;
+    this.makeToken =
+      opts.makeToken ?? (() => `${Date.now().toString(36)}-${(n++).toString(36)}-${Math.random().toString(36).slice(2)}`);
+  }
+
+  getState(): State {
+    return this.state;
+  }
+
+  seatInfo(): SeatInfo[] {
+    return this.seats.map((s, seat) => ({
+      seat,
+      name: s.kind === 'bot' ? s.name || `Bot ${seat + 1}` : s.name,
+      kind: s.kind,
+      connected: s.kind === 'bot' || !!s.conn,
+    }));
+  }
+
+  /** Reserve a seat for a bot before starting. */
+  setBot(seat: number, name: string) {
+    this.seats[seat] = { name, kind: 'bot' };
+    this.broadcast();
+  }
+
+  /** Attach a new peer (loopback, LAN socket, relay client, BLE link...). */
+  attach(conn: HostSideConnection) {
+    let seat = -1;
+    conn.onMessage((raw) => {
+      const msg = parseClientMsg(raw);
+      if (!msg) return conn.send({ t: 'error', code: 'bad-message', message: 'Malformed message' });
+      if (msg.t === 'hello') {
+        if (msg.v !== PROTOCOL_VERSION) {
+          conn.send({ t: 'error', code: 'version', message: `Host speaks protocol v${PROTOCOL_VERSION}` });
+          return conn.close();
+        }
+        seat = this.claimSeat(conn, msg.name, msg.token, msg.preferredSeat);
+        if (seat < 0) {
+          conn.send({ t: 'error', code: 'full', message: 'Table is full' });
+          return conn.close();
+        }
+        conn.send({ t: 'welcome', seat, token: this.seats[seat].token!, gameId: this.engine.id });
+        this.broadcast();
+        this.scheduleBots();
+        return;
+      }
+      if (seat < 0) return;
+      switch (msg.t) {
+        case 'action':
+          return this.handleAction(seat, msg.action as Action, msg.seq, conn);
+        case 'chat':
+          return this.broadcastRaw({ t: 'chat', seat, text: msg.text });
+        case 'emote':
+          return this.broadcastRaw({ t: 'emote', seat, id: msg.id });
+        case 'ping':
+          return conn.send({ t: 'pong', at: msg.at });
+      }
+    });
+    conn.onClose(() => {
+      if (seat >= 0 && this.seats[seat].conn === conn) {
+        this.seats[seat].conn = undefined;
+        this.broadcast();
+        this.scheduleBots();
+      }
+    });
+  }
+
+  /** Begin play: open seats become bots. */
+  start() {
+    this.started = true;
+    this.seats.forEach((s, i) => {
+      if (s.kind === 'open') this.seats[i] = { name: `Bot ${i + 1}`, kind: 'bot' };
+    });
+    this.broadcast();
+    this.scheduleBots();
+  }
+
+  dispose() {
+    if (this.botTimer !== null) this.scheduler.clearTimeout(this.botTimer);
+    this.botTimer = null;
+    this.seats.forEach((s) => s.conn?.close());
+  }
+
+  private claimSeat(conn: HostSideConnection, name: string, token?: string, preferred?: number): number {
+    // Reconnection: same token takes its seat back.
+    if (token) {
+      const i = this.seats.findIndex((s) => s.token === token);
+      if (i >= 0) {
+        this.seats[i].conn?.close();
+        this.seats[i] = { ...this.seats[i], kind: 'human', name, conn };
+        return i;
+      }
+    }
+    const free = (i: number) => this.seats[i].kind === 'open' || (this.seats[i].kind === 'bot' && !this.started);
+    let seat = preferred !== undefined && preferred >= 0 && preferred < this.seats.length && free(preferred) ? preferred : -1;
+    if (seat < 0) seat = this.seats.findIndex((_, i) => this.seats[i].kind === 'open');
+    if (seat < 0) return -1;
+    this.seats[seat] = { name, kind: 'human', conn, token: this.makeToken() };
+    return seat;
+  }
+
+  private handleAction(seat: number, action: Action, seq: number, conn: HostSideConnection) {
+    const legal = this.engine.legalActions(this.state, seat);
+    if (!legal.some((a) => sameAction(a, action))) {
+      conn.send({ t: 'rejected', seq, reason: 'Illegal action' });
+      // Resend authoritative state so the client UI resyncs.
+      this.sendState(seat);
+      return;
+    }
+    this.applyAction(seat, action);
+  }
+
+  private applyAction(seat: number, action: Action) {
+    try {
+      this.state = this.engine.apply(this.state, seat, action);
+    } catch (e) {
+      if (e instanceof IllegalActionError) return;
+      throw e;
+    }
+    this.seq++;
+    this.opts.onStateChange?.(this.state);
+    this.broadcast();
+    this.scheduleBots();
+  }
+
+  /** A seat is driven by a bot if it's a bot seat, or a human who is disconnected mid-game. */
+  private isBotControlled(seat: number) {
+    const s = this.seats[seat];
+    return s.kind === 'bot' || (this.started && !s.conn);
+  }
+
+  private scheduleBots() {
+    if (this.botTimer !== null || !this.started || this.engine.isOver(this.state)) return;
+    const seat = this.engine.pendingSeats(this.state).find((s) => this.isBotControlled(s));
+    if (seat === undefined) return;
+    const delay = this.opts.botDelayMs?.(this.state, seat) ?? 600;
+    this.botTimer = this.scheduler.setTimeout(() => {
+      this.botTimer = null;
+      if (!this.isBotControlled(seat) || !this.engine.pendingSeats(this.state).includes(seat)) {
+        this.scheduleBots();
+        return;
+      }
+      this.applyAction(seat, this.opts.bot(this.state, seat));
+    }, delay);
+  }
+
+  private sendState(seat: number) {
+    const conn = this.seats[seat].conn;
+    if (!conn) return;
+    conn.send({
+      t: 'state',
+      seq: this.seq,
+      view: this.engine.view(this.state, seat),
+      pending: this.engine.pendingSeats(this.state),
+      seats: this.seatInfo(),
+    });
+  }
+
+  private broadcast() {
+    this.seats.forEach((_, i) => this.sendState(i));
+  }
+
+  private broadcastRaw(msg: HostMsg) {
+    this.seats.forEach((s) => s.conn?.send(msg));
+  }
+}

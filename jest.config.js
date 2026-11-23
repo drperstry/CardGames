@@ -1,7 +1,7 @@
-/** Engine and networking logic are pure TypeScript and are tested in a Node environment. */
+/** Engine and networking logic are pure TypeScript and are tested in a plain Node environment. */
 module.exports = {
-  preset: 'jest-expo',
   testEnvironment: 'node',
-  testMatch: ['**/__tests__/**/*.test.ts', '**/*.test.ts'],
+  testMatch: ['**/__tests__/**/*.test.ts'],
   testPathIgnorePatterns: ['/node_modules/'],
+  transformIgnorePatterns: ['/node_modules/'],
 };
