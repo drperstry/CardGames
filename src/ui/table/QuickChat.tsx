@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../Text';
 import Animated, { FadeInUp, FadeOut } from 'react-native-reanimated';
 import { t, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
@@ -97,14 +98,14 @@ export function QuickChat({ emotes, seats, mySeat, onEmote }: QuickChatProps) {
 }
 
 const styles = StyleSheet.create({
-  bubbles: { position: 'absolute', top: 170, alignSelf: 'center', alignItems: 'center', gap: 6 },
+  bubbles: { position: 'absolute', top: 210, alignSelf: 'center', alignItems: 'center', gap: 6 },
   bubble: { backgroundColor: colors.cardFace, borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 6, alignItems: 'center', ...shadow },
   mine: { backgroundColor: colors.goldSoft },
   bubbleName: { color: '#55606A', fontSize: 11, fontWeight: '700' },
   bubbleText: { color: colors.ink, fontSize: 18, fontWeight: '800' },
-  fab: { position: 'absolute', right: 14, bottom: 190, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center', ...shadow },
+  fab: { position: 'absolute', right: 14, top: 104, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center', ...shadow },
   fabText: { fontSize: 20, color: colors.text },
-  panel: { position: 'absolute', right: 12, left: 12, bottom: 242, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 10, gap: 8, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  panel: { position: 'absolute', right: 12, left: 12, top: 156, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 10, gap: 8, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   emoji: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: colors.panel },
   emojiText: { fontSize: 22 },

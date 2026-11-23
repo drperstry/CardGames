@@ -1,4 +1,5 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
+import { Text } from '../Text';
 import { useLang } from '../../i18n';
 import { updateSettings, useSettings, type TrixHouseRules as Rules } from '../../settings';
 import { colors, radius } from '../theme';

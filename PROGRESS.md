@@ -81,6 +81,11 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [ ] P2 Card back & table themes, large-card accessibility mode, reduced-motion support
 - [ ] P2 Custom fonts (e.g. an Arabic display font) and app icon/splash art
 
+- [x] **Visual overhaul** — 2026-11-23: Cairo font (Arabic + Latin) via a weight-aware `Text`; gradient backdrop with suit watermark; springy `GameButton`s; gradient avatars with pulsing turn ring (bots 🤖); wooden-rim felt table; redesigned cards (court-card frames, ace ring, patterned back, selection glow); cards fly in from the player's side; colourful game tiles with floating card hero; lobby headers per game; confetti on wins
+- [x] Arabic completeness — 2026-11-23: every UI string translated (incl. "Online", settings, waiting room), bot names localized with Arabic-Indic digits, Gulf card names for screen readers (إكة، شايب، بنت، ولد · سبيت، هاص، ديمن، شيريا)
+- [ ] P1 Card dealing animation at round start; trick sweep toward the winner
+- [ ] P2 Landscape/tablet layout; reduced-motion setting
+
 ### AI
 - [x] Baloot heuristic bot (bid strength, boss-card leads, feeding partner, cheap wins) — 2026-11-23
 - [ ] P1 Card tracking (voids, remaining trumps) and partner signalling; smarter doubling
@@ -95,6 +100,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-23 — Run 8 (look & feel + Arabic):** Full visual redesign (fonts, gradients, cards, avatars, table, buttons, animations, confetti) and Arabic translation completed across every screen.
 - **2026-11-23 — Run 7:** Arabic RTL layout; quick chat & emotes; sound effects; expo-doctor 20/20 (splash plugin, Jest 30); Estimation and Kout researched but on hold for rules decisions (docs/research/).
 - **2026-11-23 — Run 6 (Trix + turn timer):** Third game, Trix (Kingdoms), with engine, bot, 16 tests, table UI and house rules. Online turn timer with host auto-play. 116 tests total.
 - **2026-11-23 — Run 5 (Tarneeb):** Second game: Tarneeb engine, bot, 21 tests, table UI and lobby with house rules. Refactored to a game registry, generic lobby/table route and shared table components. 98 tests total.

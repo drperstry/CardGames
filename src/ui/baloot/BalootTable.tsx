@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../Text';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUIT_SYMBOL, suitOf, isRed, type Card, type Suit } from '../../engine/cards';
@@ -8,8 +9,9 @@ import type { BalootAction, BalootView, BidRecord } from '../../games/baloot/eng
 import { team } from '../../games/baloot/rules';
 import { t, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
+import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, useTimer } from '../table/shared';
+import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, useTimer, FeltTable } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 
 
@@ -40,10 +42,10 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
   const toast = useToasts(view, seats);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }]}>
+    <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <ScoreBar view={view} myTeam={myTeam} onLeave={onLeave} />
 
-      <View style={styles.table}>
+      <FeltTable>
         {[1, 2, 3].map((offset) => {
           const seat = (me + offset) % 4;
           return (
@@ -81,12 +83,12 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
             <Text style={styles.toastText}>{toast}</Text>
           </Animated.View>
         ) : null}
-      </View>
+      </FeltTable>
 
       <ActionPanel view={view} myTurn={myTurn} onAction={onAction} seats={seats} />
       <MyHand view={view} myTurn={myTurn} onAction={onAction} />
       <RoundSummary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} />
-    </View>
+    </Backdrop>
   );
 }
 
@@ -171,17 +173,15 @@ function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTu
         {buttons.map((a, i) => {
           const isPass = (a.type === 'bid' || a.type === 'double') && a.call === 'pass';
           return (
-            <Pressable
+            <GameButton
               key={i}
+              label={actionLabel(a, view.myProjects)}
+              variant={isPass ? 'ghost' : a.type === 'double' ? 'danger' : 'gold'}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                 onAction(a);
               }}
-              style={({ pressed }) => [styles.actionBtn, isPass && styles.passBtn, pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.actionText, isPass && styles.passText]}>{actionLabel(a, view.myProjects)}</Text>
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -312,6 +312,7 @@ function RoundSummary({
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.modalBackdrop}>
+          {view.phase === 'gameOver' && view.winnerTeam === myTeam ? <Confetti /> : null}
         <View style={styles.modalCard}>
           <Text style={styles.modalTitle}>
             {view.phase === 'gameOver' && view.winnerTeam !== null
@@ -346,13 +347,9 @@ function RoundSummary({
           </ScrollView>
           {view.phase === 'roundOver' ? <CatchButton view={view} seats={seats} onAction={onAction} inline /> : null}
           {view.phase === 'gameOver' ? (
-            <Pressable style={styles.primaryBtn} onPress={onLeave}>
-              <Text style={styles.primaryText}>{t('backHome')}</Text>
-            </Pressable>
+            <GameButton label={t('backHome')} onPress={onLeave} size="lg" style={{ marginTop: 16 }} />
           ) : canDeal ? (
-            <Pressable style={styles.primaryBtn} onPress={() => onAction({ type: 'nextRound' })}>
-              <Text style={styles.primaryText}>{view.matchWillEnd ? t('showResult') : t('nextRound')}</Text>
-            </Pressable>
+            <GameButton label={view.matchWillEnd ? t('showResult') : t('nextRound')} onPress={() => onAction({ type: 'nextRound' })} size="lg" style={{ marginTop: 16 }} />
           ) : (
             <Text style={styles.waitText}>
               {t('dealer')}: {seats[view.turn]?.name ?? ''} …
@@ -565,7 +562,7 @@ const styles = StyleSheet.create({
   // Cards always fan left-to-right (corner indices on the left), even in Arabic.
   hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
   hint: { position: 'absolute', top: -4, color: colors.goldSoft, fontSize: 12, textAlign: 'center', paddingHorizontal: 16 },
-  hintWarn: { color: '#FF9C8F', fontWeight: '700', top: -16 },
+  hintWarn: { color: '#fff', fontWeight: '800', top: -22, backgroundColor: 'rgba(239, 90, 76, 0.92)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2, overflow: 'hidden' },
   catchFloating: { position: 'absolute', top: 10, right: 18, backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, ...shadow },
   catchInline: { marginTop: 12, alignSelf: 'center', backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill },
   catchText: { color: '#fff', fontWeight: '800', fontSize: 13 },

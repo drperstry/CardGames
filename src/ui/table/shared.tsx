@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../Text';
+import Animated, { SlideInDown, SlideInLeft, SlideInRight, SlideInUp, ZoomIn } from 'react-native-reanimated';
 import type { Card } from '../../engine/cards';
 import { t } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { PlayingCard } from '../PlayingCard';
-import { colors, radius } from '../theme';
+import { Avatar } from '../kit';
+import { colors, gradients, radius, shadow } from '../theme';
 
 /** Seconds left until `endsAt` (local clock), ticking 4×/s; null when no timer. */
 export function useCountdown(endsAt: number | null): number | null {
@@ -29,9 +32,14 @@ export interface Play {
 export function ScoreChip({ label, value, color, tricks }: { label: string; value: number; color: string; tricks: number | null }) {
   return (
     <View style={[styles.chip, { borderColor: color }]}>
+      <View style={[styles.chipDot, { backgroundColor: color }]} />
       <Text style={[styles.chipLabel, { color }]}>{label}</Text>
       <Text style={styles.chipValue}>{value}</Text>
-      {tricks !== null ? <Text style={styles.chipTricks}>· {tricks}</Text> : null}
+      {tricks !== null ? (
+        <View style={styles.chipTricksPill}>
+          <Text style={styles.chipTricks}>🂠 {tricks}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -50,23 +58,29 @@ export function SeatBadge(props: {
   const posStyle = pos === 'top' ? styles.seatTop : pos === 'left' ? styles.seatLeft : styles.seatRight;
   return (
     <View style={[styles.seat, posStyle]}>
-      <View style={[styles.avatar, isTurn && styles.avatarTurn]}>
-        <Text style={styles.avatarText}>{(info?.name || '?').slice(0, 1).toUpperCase()}</Text>
-        {isDealer ? <Text style={styles.dealerChip}>D</Text> : null}
+      <View>
+        <Avatar seat={info?.seat ?? 0} name={info?.name ?? '?'} bot={info?.kind === 'bot'} active={isTurn} size={48} />
+        {isDealer ? (
+          <View style={styles.dealerChip}>
+            <Text style={styles.dealerText}>{t('dealerShort')}</Text>
+          </View>
+        ) : null}
+        {isDeclarer ? <Text style={styles.declarerTag}>👑</Text> : null}
       </View>
-      <Text style={styles.seatName} numberOfLines={1}>
-        {info?.name || '…'}
-        {info?.kind === 'bot' ? ' 🤖' : ''}
-        {info && !info.connected ? ` · ${t('disconnected')}` : ''}
-      </Text>
+      <View style={[styles.namePill, isTurn && styles.namePillTurn]}>
+        <Text style={[styles.seatName, isTurn && { color: colors.ink }]} numberOfLines={1}>
+          {info?.name || '…'}
+          {info && !info.connected ? ` · ${t('disconnected')}` : ''}
+        </Text>
+      </View>
       <View style={styles.backs}>
         {Array.from({ length: Math.min(count, 8) }).map((_, i) => (
-          <View key={i} style={[styles.miniBack, { marginLeft: i ? -9 : 0 }]} />
+          <View key={i} style={[styles.miniBack, { marginLeft: i ? -10 : 0, transform: [{ rotate: `${(i - Math.min(count, 8) / 2) * 4}deg` }] }]} />
         ))}
+        {count > 8 ? <Text style={styles.moreCards}>{count}</Text> : null}
       </View>
-      {isDeclarer ? <Text style={styles.declarerTag}>★</Text> : null}
       {lastBid ? (
-        <Animated.View entering={ZoomIn} style={styles.bubble}>
+        <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.bubble}>
           <Text style={styles.bubbleText}>{lastBid}</Text>
         </Animated.View>
       ) : null}
@@ -78,6 +92,22 @@ export function SeatBadge(props: {
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** Wooden rim + felt with a soft centre light: the table every game is played on. */
+export function FeltTable({ children }: { children: ReactNode }) {
+  return (
+    <LinearGradient colors={gradients.rim} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.rim}>
+      <LinearGradient colors={gradients.felt} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.felt}>
+        <View style={styles.feltLight} pointerEvents="none" />
+        <View style={styles.feltInnerRing} pointerEvents="none" />
+        <Text style={styles.feltLogo} pointerEvents="none">
+          ♠ ♥ ♣ ♦
+        </Text>
+        {children}
+      </LinearGradient>
+    </LinearGradient>
   );
 }
 
@@ -123,6 +153,14 @@ export function useTimer() {
   return api;
 }
 
+/** Cards fly in from the side of the player who played them. */
+const ENTER_FROM: Record<Pos, ComponentProps<typeof Animated.View>['entering']> = {
+  bottom: SlideInDown.springify().damping(16).stiffness(170),
+  top: SlideInUp.springify().damping(16).stiffness(170),
+  left: SlideInLeft.springify().damping(16).stiffness(170),
+  right: SlideInRight.springify().damping(16).stiffness(170),
+};
+
 export function TrickArea({ plays, rel, cardWidth }: { plays: Play[]; rel: (s: number) => Pos; cardWidth: number }) {
   // Each card lands in front of the player who played it, slightly tilted like a real table.
   const offsets: Record<Pos, { x: number; y: number; r: string }> = {
@@ -138,7 +176,7 @@ export function TrickArea({ plays, rel, cardWidth }: { plays: Play[]; rel: (s: n
         return (
           <Animated.View
             key={p.card}
-            entering={ZoomIn.duration(220)}
+            entering={ENTER_FROM[rel(p.seat)]}
             style={{ position: 'absolute', transform: [{ translateX: o.x }, { translateY: o.y }, { rotate: o.r }] }}
           >
             <PlayingCard card={p.card} width={cardWidth} />
@@ -151,23 +189,31 @@ export function TrickArea({ plays, rel, cardWidth }: { plays: Play[]; rel: (s: n
 
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, borderWidth: 1.5, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: colors.panel },
-  chipLabel: { fontWeight: '700', fontSize: 13 },
-  chipValue: { color: colors.text, fontWeight: '800', fontSize: 18 },
-  chipTricks: { color: colors.textDim, fontSize: 12 },
-  seat: { position: 'absolute', alignItems: 'center', width: 110 },
-  seatTop: { top: 8 },
-  seatLeft: { left: 0, top: '38%' },
-  seatRight: { right: 0, top: '38%' },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#24473A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.panelBorder },
-  avatarTurn: { borderColor: colors.turnGlow, shadowColor: colors.turnGlow, shadowOpacity: 0.9, shadowRadius: 10, elevation: 10 },
-  avatarText: { color: colors.text, fontWeight: '800', fontSize: 18 },
-  dealerChip: { position: 'absolute', right: -6, bottom: -4, backgroundColor: colors.gold, color: colors.ink, fontWeight: '900', fontSize: 10, borderRadius: 8, paddingHorizontal: 4, overflow: 'hidden' },
-  seatName: { color: colors.text, fontSize: 12, marginTop: 3, maxWidth: 110 },
-  backs: { flexDirection: 'row', marginTop: 3 },
-  miniBack: { width: 14, height: 20, borderRadius: 3, backgroundColor: '#7A1E2C', borderWidth: 1, borderColor: colors.gold },
-  declarerTag: { position: 'absolute', top: -4, left: 24, color: colors.gold, fontSize: 14 },
-  bubble: { marginTop: 4, backgroundColor: colors.cardFace, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
-  bubbleText: { color: colors.ink, fontWeight: '800', fontSize: 13 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: radius.pill, paddingStart: 8, paddingEnd: 6, paddingVertical: 3, backgroundColor: colors.panel },
+  chipDot: { width: 8, height: 8, borderRadius: 4 },
+  chipLabel: { fontWeight: '800', fontSize: 13 },
+  chipValue: { color: colors.text, fontWeight: '900', fontSize: 18 },
+  chipTricksPill: { backgroundColor: colors.glass, borderRadius: radius.pill, paddingHorizontal: 6 },
+  chipTricks: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
+  seat: { position: 'absolute', alignItems: 'center', width: 112 },
+  seatTop: { top: 6 },
+  seatLeft: { left: -6, top: '36%' },
+  seatRight: { right: -6, top: '36%' },
+  dealerChip: { position: 'absolute', right: -8, bottom: -4, backgroundColor: colors.gold, borderRadius: 9, minWidth: 18, height: 18, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff' },
+  dealerText: { color: colors.ink, fontWeight: '900', fontSize: 10, lineHeight: 14 },
+  declarerTag: { position: 'absolute', top: -14, alignSelf: 'center', left: 14, fontSize: 16 },
+  namePill: { marginTop: 4, backgroundColor: colors.panel, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 1, maxWidth: 112 },
+  namePillTurn: { backgroundColor: colors.turnGlow },
+  seatName: { color: colors.text, fontSize: 12, fontWeight: '700' },
+  backs: { flexDirection: 'row', marginTop: 4, alignItems: 'center' },
+  miniBack: { width: 14, height: 20, borderRadius: 3, backgroundColor: colors.backTop, borderWidth: 1, borderColor: colors.gold },
+  moreCards: { color: colors.textDim, fontSize: 11, fontWeight: '800', marginStart: 4 },
+  bubble: { marginTop: 5, backgroundColor: colors.cardFace, paddingHorizontal: 12, paddingVertical: 2, borderRadius: radius.pill, ...shadow },
+  bubbleText: { color: colors.ink, fontWeight: '900', fontSize: 14 },
   shown: { flexDirection: 'row', marginTop: 4, paddingLeft: 6 },
+  rim: { flex: 1, margin: 10, borderRadius: 150, padding: 7, ...shadow },
+  felt: { flex: 1, borderRadius: 144, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  feltLight: { position: 'absolute', width: '90%', height: '60%', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)' },
+  feltInnerRing: { position: 'absolute', top: 10, bottom: 10, left: 10, right: 10, borderRadius: 136, borderWidth: 1.5, borderColor: 'rgba(242, 193, 78, 0.22)' },
+  feltLogo: { position: 'absolute', bottom: '18%', color: 'rgba(255,255,255,0.08)', fontSize: 26, letterSpacing: 6 },
 });

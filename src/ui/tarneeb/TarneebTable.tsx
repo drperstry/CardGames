@@ -1,14 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isRed, rankOf, RANKS, SUIT_SYMBOL, suitOf, type Card, type Suit } from '../../engine/cards';
 import { team, type TarneebAction, type TarneebView } from '../../games/tarneeb/engine';
 import { t, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
-import { PlayingCard } from '../PlayingCard';
-import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick } from '../table/shared';
+import { Backdrop, Confetti, GameButton } from '../kit';
+import { PlayingCard, suitName } from '../PlayingCard';
+import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, FeltTable } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 
 export interface TarneebTableProps {
@@ -42,7 +44,7 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
   };
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }]}>
+    <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.scoreBar}>
         <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
@@ -67,7 +69,7 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
         </View>
       </View>
 
-      <View style={styles.table}>
+      <FeltTable>
         {[1, 2, 3].map((offset) => {
           const seat = (me + offset) % 4;
           return (
@@ -94,12 +96,12 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
             <TrickArea plays={trick} rel={rel} cardWidth={Math.min(64, width * 0.15)} />
           )}
         </View>
-      </View>
+      </FeltTable>
 
       <Actions view={view} myTurn={myTurn} onAction={onAction} seats={seats} />
       <Hand view={view} myTurn={myTurn} onAction={onAction} />
       <Summary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} />
-    </View>
+    </Backdrop>
   );
 }
 
@@ -121,7 +123,7 @@ function Actions({ view, myTurn, onAction, seats }: { view: TarneebView; myTurn:
       <Animated.View entering={FadeIn} style={[styles.actions, styles.row]}>
         {view.legal.map((a) =>
           a.type === 'trump' ? (
-            <Pressable key={a.suit} onPress={() => tap(a)} style={({ pressed }) => [styles.suitBtn, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={a.suit}>
+            <Pressable key={a.suit} onPress={() => tap(a)} style={({ pressed }) => [styles.suitBtn, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={suitName(a.suit)}>
               <Text style={[styles.suitText, { color: isRed(a.suit) ? colors.red : colors.black }]}>{SUIT_SYMBOL[a.suit]}</Text>
             </Pressable>
           ) : null,
@@ -132,14 +134,14 @@ function Actions({ view, myTurn, onAction, seats }: { view: TarneebView; myTurn:
   return (
     <Animated.View entering={FadeIn} style={[styles.actions, styles.row]}>
       {view.legal.map((a) => (
-        <Pressable
+        <GameButton
           key={a.type === 'bid' ? a.bid : 'pass'}
+          label={a.type === 'pass' ? t('pass') : a.type === 'bid' ? String(a.bid) : ''}
+          variant={a.type === 'pass' ? 'ghost' : 'gold'}
+          size="sm"
+          style={a.type === 'bid' ? { minWidth: 46 } : undefined}
           onPress={() => tap(a)}
-          style={({ pressed }) => [a.type === 'pass' ? styles.passBtn : styles.bidBtn, pressed && styles.pressed]}
-          accessibilityRole="button"
-        >
-          <Text style={a.type === 'pass' ? styles.passText : styles.bidText}>{a.type === 'pass' ? t('pass') : a.type === 'bid' ? a.bid : ''}</Text>
-        </Pressable>
+        />
       ))}
     </Animated.View>
   );
@@ -224,6 +226,7 @@ function Summary({
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
+          {view.phase === 'gameOver' && view.winnerTeam === myTeam ? <Confetti /> : null}
         <View style={styles.card}>
           <Text style={styles.title}>
             {view.phase === 'gameOver' && view.winnerTeam !== null
@@ -251,13 +254,9 @@ function Summary({
             <Text style={[styles.cell, styles.big]}>{view.scores[1 - myTeam]}</Text>
           </View>
           {view.phase === 'gameOver' ? (
-            <Pressable style={styles.primary} onPress={onLeave}>
-              <Text style={styles.primaryText}>{t('backHome')}</Text>
-            </Pressable>
+            <GameButton label={t('backHome')} onPress={onLeave} size="lg" style={{ marginTop: 16 }} />
           ) : canDeal ? (
-            <Pressable style={styles.primary} onPress={() => onAction({ type: 'nextRound' })}>
-              <Text style={styles.primaryText}>{t('nextRound')}</Text>
-            </Pressable>
+            <GameButton label={t('nextRound')} onPress={() => onAction({ type: 'nextRound' })} size="lg" style={{ marginTop: 16 }} />
           ) : (
             <Text style={styles.waitText}>
               {t('dealer')}: {seats[view.turn]?.name ?? ''} …

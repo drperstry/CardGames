@@ -1,14 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RANKS, SUIT_SYMBOL, suitOf, rankOf, type Card, type Suit } from '../../engine/cards';
 import { CONTRACTS, teamScores, type Contract, type TrixAction, type TrixView } from '../../games/trix/engine';
 import { t, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
+import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { POS, SeatBadge, TrickArea, useLingeringTrick } from '../table/shared';
+import { POS, SeatBadge, TrickArea, useLingeringTrick, FeltTable } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 
 const CONTRACT_KEY: Record<Contract, StringKey> = {
@@ -49,7 +51,7 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
   };
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }]}>
+    <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.topBar}>
         <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
@@ -68,7 +70,7 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
         </View>
       </View>
 
-      <View style={styles.table}>
+      <FeltTable>
         {[1, 2, 3].map((offset) => {
           const seat = (me + offset) % 4;
           return (
@@ -105,12 +107,12 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
             ))}
           </View>
         ) : null}
-      </View>
+      </FeltTable>
 
       <Actions view={view} myTurn={myTurn} onAction={onAction} name={name} />
       <Hand view={view} myTurn={myTurn} onAction={onAction} />
       <DealSummary view={view} onAction={onAction} onLeave={onLeave} name={name} />
-    </View>
+    </Backdrop>
   );
 }
 
@@ -174,16 +176,14 @@ function Actions({ view, myTurn, onAction, name }: { view: TrixView; myTurn: boo
       <Animated.View entering={FadeIn} style={[styles.actions, styles.row]}>
         {view.legal.map((a) =>
           a.type === 'double' ? (
-            <Pressable key={a.card} onPress={() => tap(a)} style={({ pressed }) => [styles.goldBtn, pressed && styles.pressed]} accessibilityRole="button">
-              <Text style={styles.goldText}>
-                {t('double')} {rankOf(a.card) === 'T' ? '10' : rankOf(a.card)}
-                {SUIT_SYMBOL[suitOf(a.card)]}
-              </Text>
-            </Pressable>
+            <GameButton
+              key={a.card}
+              variant="danger"
+              label={`${t('double')} ${rankOf(a.card) === 'T' ? '10' : rankOf(a.card)}${SUIT_SYMBOL[suitOf(a.card)]}`}
+              onPress={() => tap(a)}
+            />
           ) : (
-            <Pressable key="done" onPress={() => tap(a)} style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]} accessibilityRole="button">
-              <Text style={styles.ghostText}>{t('done')}</Text>
-            </Pressable>
+            <GameButton key="done" variant="ghost" label={t('done')} onPress={() => tap(a)} />
           ),
         )}
       </Animated.View>
@@ -192,9 +192,7 @@ function Actions({ view, myTurn, onAction, name }: { view: TrixView; myTurn: boo
   if (myTurn && view.legal.some((a) => a.type === 'pass')) {
     return (
       <View style={styles.actions}>
-        <Pressable onPress={() => tap({ type: 'pass' })} style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.ghostText}>{t('pass')}</Text>
-        </Pressable>
+        <GameButton variant="ghost" label={t('pass')} onPress={() => tap({ type: 'pass' })} />
       </View>
     );
   }
@@ -265,6 +263,7 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
+          {view.phase === 'gameOver' && !!view.winners?.includes(view.seat) ? <Confetti /> : null}
         <View style={styles.card}>
           <Text style={styles.title}>
             {view.phase === 'gameOver' && view.winners
@@ -288,13 +287,9 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
             ) : null}
           </ScrollView>
           {view.phase === 'gameOver' ? (
-            <Pressable style={styles.primary} onPress={onLeave}>
-              <Text style={styles.primaryText}>{t('backHome')}</Text>
-            </Pressable>
+            <GameButton label={t('backHome')} onPress={onLeave} size="lg" style={{ marginTop: 16 }} />
           ) : canDeal ? (
-            <Pressable style={styles.primary} onPress={() => onAction({ type: 'nextDeal' })}>
-              <Text style={styles.primaryText}>{t('nextRound')}</Text>
-            </Pressable>
+            <GameButton label={t('nextRound')} onPress={() => onAction({ type: 'nextDeal' })} size="lg" style={{ marginTop: 16 }} />
           ) : (
             <Text style={styles.waitText}>
               {t('dealer')}: {name(view.turn)} …
