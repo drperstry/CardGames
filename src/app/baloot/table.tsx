@@ -1,0 +1,98 @@
+import { router } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLang } from '../../i18n';
+import { leaveTable, startHostedGame, useTable } from '../../net/tableStore';
+import { BalootTable } from '../../ui/baloot/BalootTable';
+import { colors, radius } from '../../ui/theme';
+
+export default function TableScreen() {
+  const { t } = useLang();
+  const { table, snap } = useTable();
+
+  const leave = () => {
+    leaveTable();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
+  if (!table || !snap) {
+    return (
+      <Center>
+        <Text style={styles.dim}>{t('connectionClosed')}</Text>
+        <Btn label={t('backHome')} onPress={leave} />
+      </Center>
+    );
+  }
+
+  if (snap.status === 'error' || snap.status === 'closed') {
+    return (
+      <Center>
+        <Text style={styles.dim}>{snap.error ?? t('connectionClosed')}</Text>
+        <Btn label={t('backHome')} onPress={leave} />
+      </Center>
+    );
+  }
+
+  // Host waiting room before the game starts.
+  if (table.kind === 'host' && !table.started) {
+    return (
+      <Center>
+        {table.roomCode ? (
+          <>
+            <Text style={styles.dim}>{t('shareCode')}</Text>
+            <Text style={styles.code} selectable>
+              {table.roomCode}
+            </Text>
+          </>
+        ) : (
+          <ActivityIndicator color={colors.gold} />
+        )}
+        <View style={styles.seats}>
+          {snap.seats.map((s) => (
+            <Text key={s.seat} style={styles.seatLine}>
+              {s.seat + 1}. {s.kind === 'human' ? s.name : '—'} {s.seat % 2 === (snap.seat ?? 0) % 2 ? `(${t('us')})` : `(${t('them')})`}
+            </Text>
+          ))}
+        </View>
+        <Text style={styles.dim}>{t('emptySeatsBots')}</Text>
+        <Btn label={t('start')} onPress={startHostedGame} />
+        <Btn label={t('leave')} onPress={leave} secondary />
+      </Center>
+    );
+  }
+
+  if (!snap.view) {
+    return (
+      <Center>
+        <ActivityIndicator color={colors.gold} />
+        <Text style={styles.dim}>{snap.status === 'connecting' ? t('connecting') : t('waiting')}</Text>
+        <Btn label={t('leave')} onPress={leave} secondary />
+      </Center>
+    );
+  }
+
+  return <BalootTable view={snap.view} seats={snap.seats} onAction={(a) => table.client.act(a)} onLeave={leave} />;
+}
+
+function Center({ children }: { children: React.ReactNode }) {
+  return <View style={styles.center}>{children}</View>;
+}
+
+function Btn({ label, onPress, secondary }: { label: string; onPress: () => void; secondary?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.btn, secondary && styles.btnSecondary]} accessibilityRole="button">
+      <Text style={[styles.btnText, secondary && { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, backgroundColor: colors.felt, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
+  dim: { color: colors.textDim, fontSize: 15, textAlign: 'center' },
+  code: { color: colors.gold, fontSize: 46, fontWeight: '900', letterSpacing: 8 },
+  seats: { backgroundColor: colors.panel, borderRadius: radius.md, padding: 14, minWidth: 240, gap: 6 },
+  seatLine: { color: colors.text, fontSize: 16 },
+  btn: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 32, minWidth: 220, alignItems: 'center' },
+  btnSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.panelBorder },
+  btnText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+});

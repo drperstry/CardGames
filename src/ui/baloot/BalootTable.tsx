@@ -1,0 +1,527 @@
+import * as Haptics from 'expo-haptics';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SUIT_SYMBOL, suitOf, isRed, type Card, type Suit } from '../../engine/cards';
+import type { BalootAction, BalootView, BidRecord } from '../../games/baloot/engine';
+import { team } from '../../games/baloot/rules';
+import { t, useLang, type StringKey } from '../../i18n';
+import type { SeatInfo } from '../../net/protocol';
+import { PlayingCard } from '../PlayingCard';
+import { colors, radius, shadow } from '../theme';
+
+type Pos = 'bottom' | 'right' | 'top' | 'left';
+const POS: Pos[] = ['bottom', 'right', 'top', 'left'];
+
+export interface BalootTableProps {
+  view: BalootView;
+  seats: SeatInfo[];
+  onAction: (a: BalootAction) => void;
+  onLeave: () => void;
+}
+
+export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps) {
+  useLang();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const me = view.seat;
+  const rel = (seat: number) => POS[(seat - me + 4) % 4];
+  const myTurn = view.turn === me && view.legal.length > 0;
+  const myTeam = team(me);
+
+  // Haptic nudge when it becomes my turn.
+  const wasMyTurn = useRef(false);
+  useEffect(() => {
+    if (myTurn && !wasMyTurn.current) Haptics.selectionAsync().catch(() => {});
+    wasMyTurn.current = myTurn;
+  }, [myTurn]);
+
+  const displayedTrick = useLingeringTrick(view);
+  const toast = useToasts(view, seats);
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }]}>
+      <ScoreBar view={view} myTeam={myTeam} onLeave={onLeave} />
+
+      <View style={styles.table}>
+        {[1, 2, 3].map((offset) => {
+          const seat = (me + offset) % 4;
+          return (
+            <SeatBadge
+              key={seat}
+              pos={rel(seat)}
+              info={seats[seat]}
+              count={view.handCounts[seat]}
+              isTurn={view.turn === seat && view.phase !== 'roundOver'}
+              isDealer={view.dealer === seat}
+              lastBid={lastBidOf(view.bids, seat, view.phase)}
+              shownCards={view.declarations.find((d) => d.seat === seat)?.cards ?? null}
+              isDeclarer={view.contract?.declarer === seat}
+            />
+          );
+        })}
+
+        <View style={styles.center} pointerEvents="none">
+          {view.phase === 'bidding' && view.buyerCard ? (
+            <Animated.View entering={ZoomIn.springify()} style={styles.buyer}>
+              <PlayingCard card={view.buyerCard} width={Math.min(84, width * 0.2)} />
+              <Text style={styles.caption}>
+                {t('buyerCard')} · {view.biddingRound === 2 ? t('secondRound') : t('firstRound')}
+              </Text>
+            </Animated.View>
+          ) : (
+            <TrickArea plays={displayedTrick} rel={rel} cardWidth={Math.min(68, width * 0.16)} />
+          )}
+        </View>
+
+        {toast ? (
+          <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.toast} pointerEvents="none">
+            <Text style={styles.toastText}>{toast}</Text>
+          </Animated.View>
+        ) : null}
+      </View>
+
+      <ActionPanel view={view} myTurn={myTurn} onAction={onAction} seats={seats} />
+      <MyHand view={view} myTurn={myTurn} onAction={onAction} />
+      <RoundSummary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} />
+    </View>
+  );
+}
+
+// ───────────────────────── Score bar ─────────────────────────
+
+function ScoreBar({ view, myTeam, onLeave }: { view: BalootView; myTeam: number; onLeave: () => void }) {
+  const c = view.contract;
+  return (
+    <View style={styles.scoreBar}>
+      <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+        <Text style={styles.leaveText}>✕</Text>
+      </Pressable>
+      <View style={styles.scores}>
+        <ScoreChip label={t('us')} value={view.scores[myTeam]} color={colors.us} tricks={view.phase === 'playing' ? view.tricksWon[myTeam] : null} />
+        <ScoreChip label={t('them')} value={view.scores[1 - myTeam]} color={colors.them} tricks={view.phase === 'playing' ? view.tricksWon[1 - myTeam] : null} />
+      </View>
+      <View style={styles.contract}>
+        {c ? (
+          <Text style={styles.contractText}>
+            {c.mode === 'sun' ? t('sun') : `${t('hokum')} `}
+            {c.trump ? <Text style={{ color: isRed(c.trump) ? '#FF8A8A' : colors.text }}>{SUIT_SYMBOL[c.trump]}</Text> : null}
+            {c.gahwa ? ` · ${t('gahwa')}` : c.multiplier > 1 ? ` ×${c.multiplier}` : ''}
+            {c.locked ? ' 🔒' : ''}
+          </Text>
+        ) : (
+          <Text style={styles.contractDim}>
+            {t('round')} {view.round + 1}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function ScoreChip({ label, value, color, tricks }: { label: string; value: number; color: string; tricks: number | null }) {
+  return (
+    <View style={[styles.chip, { borderColor: color }]}>
+      <Text style={[styles.chipLabel, { color }]}>{label}</Text>
+      <Text style={styles.chipValue}>{value}</Text>
+      {tricks !== null ? <Text style={styles.chipTricks}>· {tricks}</Text> : null}
+    </View>
+  );
+}
+
+// ───────────────────────── Seats ─────────────────────────
+
+function lastBidOf(bids: BidRecord[], seat: number, phase: BalootView['phase']): string | null {
+  if (phase !== 'bidding') return null;
+  const b = [...bids].reverse().find((x) => x.seat === seat);
+  if (!b) return null;
+  return b.call === 'hokum' && b.round === 2 ? `${t('hokum')} ${SUIT_SYMBOL[b.suit!]}` : t(b.call as StringKey);
+}
+
+function SeatBadge(props: {
+  pos: Pos;
+  info?: SeatInfo;
+  count: number;
+  isTurn: boolean;
+  isDealer: boolean;
+  lastBid: string | null;
+  shownCards: Card[] | null;
+  isDeclarer: boolean;
+}) {
+  const { pos, info, count, isTurn, isDealer, lastBid, shownCards, isDeclarer } = props;
+  const posStyle = pos === 'top' ? styles.seatTop : pos === 'left' ? styles.seatLeft : styles.seatRight;
+  return (
+    <View style={[styles.seat, posStyle]}>
+      <View style={[styles.avatar, isTurn && styles.avatarTurn]}>
+        <Text style={styles.avatarText}>{(info?.name || '?').slice(0, 1).toUpperCase()}</Text>
+        {isDealer ? <Text style={styles.dealerChip}>D</Text> : null}
+      </View>
+      <Text style={styles.seatName} numberOfLines={1}>
+        {info?.name || '…'}
+        {info?.kind === 'bot' ? ' 🤖' : ''}
+        {info && !info.connected ? ` · ${t('disconnected')}` : ''}
+      </Text>
+      <View style={styles.backs}>
+        {Array.from({ length: Math.min(count, 8) }).map((_, i) => (
+          <View key={i} style={[styles.miniBack, { marginLeft: i ? -9 : 0 }]} />
+        ))}
+      </View>
+      {isDeclarer ? <Text style={styles.declarerTag}>★</Text> : null}
+      {lastBid ? (
+        <Animated.View entering={ZoomIn} style={styles.bubble}>
+          <Text style={styles.bubbleText}>{lastBid}</Text>
+        </Animated.View>
+      ) : null}
+      {shownCards ? (
+        <View style={styles.shown}>
+          {shownCards.map((c) => (
+            <PlayingCard key={c} card={c} width={26} style={{ marginLeft: -6 }} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// ───────────────────────── Trick ─────────────────────────
+
+/** Keep the completed trick visible briefly, like players glancing at it before it's collected. */
+function useLingeringTrick(view: BalootView) {
+  const [linger, setLinger] = useState<BalootView['trick'] | null>(null);
+  const n = view.tricksWon[0] + view.tricksWon[1];
+  const lastCount = useRef(n);
+  const timer = useTimer();
+  useEffect(() => {
+    if (n > lastCount.current && view.lastTrick) {
+      setLinger(view.lastTrick.plays);
+      timer.set(() => setLinger(null), 1100);
+    }
+    lastCount.current = n;
+  }, [n, view.lastTrick, timer]);
+  if (view.phase !== 'playing') return view.trick;
+  return view.trick.length ? view.trick : linger ?? [];
+}
+
+/** A single timeout that survives re-renders and is cleared on unmount. */
+function useTimer() {
+  const ref = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const api = useMemo(
+    () => ({
+      set(fn: () => void, ms: number) {
+        if (ref.current) clearTimeout(ref.current);
+        ref.current = setTimeout(fn, ms);
+      },
+    }),
+    [],
+  );
+  useEffect(() => () => {
+    if (ref.current) clearTimeout(ref.current);
+  }, []);
+  return api;
+}
+
+function TrickArea({ plays, rel, cardWidth }: { plays: BalootView['trick']; rel: (s: number) => Pos; cardWidth: number }) {
+  // Each card lands in front of the player who played it, slightly tilted like a real table.
+  const offsets: Record<Pos, { x: number; y: number; r: string }> = {
+    bottom: { x: 0, y: cardWidth * 0.62, r: '-3deg' },
+    top: { x: 0, y: -cardWidth * 0.62, r: '4deg' },
+    left: { x: -cardWidth * 0.95, y: 0, r: '-8deg' },
+    right: { x: cardWidth * 0.95, y: 0, r: '7deg' },
+  };
+  return (
+    <View style={{ width: cardWidth * 3.4, height: cardWidth * 3.8, alignItems: 'center', justifyContent: 'center' }}>
+      {plays.map((p) => {
+        const o = offsets[rel(p.seat)];
+        return (
+          <Animated.View
+            key={p.card}
+            entering={ZoomIn.duration(220)}
+            style={{ position: 'absolute', transform: [{ translateX: o.x }, { translateY: o.y }, { rotate: o.r }] }}
+          >
+            <PlayingCard card={p.card} width={cardWidth} />
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+
+// ───────────────────────── Actions ─────────────────────────
+
+function actionLabel(a: BalootAction, myProjects: BalootView['myProjects']): string {
+  switch (a.type) {
+    case 'bid':
+      if (a.call === 'hokum') return `${t('hokum')} ${SUIT_SYMBOL[a.suit as Suit]}`;
+      return t(a.call as StringKey);
+    case 'double':
+      if (a.call === 'double') return a.locked ? t('doubleLocked') : t('double');
+      if (a.call === 'four') return a.locked ? t('fourLocked') : t('four');
+      return t(a.call as StringKey);
+    case 'declare':
+      return `${t('declare')}: ${myProjects.map((p) => t(p.kind as StringKey)).join(' + ')}`;
+    default:
+      return '';
+  }
+}
+
+function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTurn: boolean; onAction: (a: BalootAction) => void; seats: SeatInfo[] }) {
+  const buttons = view.legal.filter((a) => a.type === 'bid' || a.type === 'double' || a.type === 'declare');
+  if (view.phase === 'roundOver' || view.phase === 'gameOver') return <View style={styles.actionPanel} />;
+  if (!myTurn || buttons.length === 0) {
+    const who = seats[view.turn]?.name;
+    return (
+      <View style={styles.actionPanel}>
+        {myTurn ? (
+          <Text style={styles.turnText}>{t('yourTurn')}</Text>
+        ) : who ? (
+          <Text style={styles.waitText}>{who} …</Text>
+        ) : null}
+      </View>
+    );
+  }
+  return (
+    <Animated.View entering={FadeIn} style={styles.actionPanel}>
+      <View style={styles.actionRow}>
+        {buttons.map((a, i) => {
+          const isPass = (a.type === 'bid' || a.type === 'double') && a.call === 'pass';
+          return (
+            <Pressable
+              key={i}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                onAction(a);
+              }}
+              style={({ pressed }) => [styles.actionBtn, isPass && styles.passBtn, pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.actionText, isPass && styles.passText]}>{actionLabel(a, view.myProjects)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Animated.View>
+  );
+}
+
+function MyHand({ view, myTurn, onAction }: { view: BalootView; myTurn: boolean; onAction: (a: BalootAction) => void }) {
+  const { width } = useWindowDimensions();
+  const [selected, setSelected] = useState<Card | null>(null);
+  const playable = useMemo(
+    () => new Set(view.legal.flatMap((a) => (a.type === 'play' ? [a.card] : []))),
+    [view.legal],
+  );
+  useEffect(() => setSelected(null), [view.hand.length, view.phase]);
+
+  const hand = useMemo(() => sortHand(view.hand, view.contract?.trump ?? null), [view.hand, view.contract?.trump]);
+  const n = Math.max(hand.length, 1);
+  const cardW = Math.min(78, (width - 24) / (n * 0.62 + 0.38));
+  const overlap = -cardW * 0.38;
+
+  return (
+    <View style={styles.handWrap}>
+      {selected ? <Text style={styles.hint}>{t('tapAgain')}</Text> : null}
+      <View style={styles.hand}>
+        {hand.map((c, i) => {
+          const canPlay = myTurn && playable.has(c);
+          return (
+            <PlayingCard
+              key={c}
+              card={c}
+              width={cardW}
+              selected={selected === c}
+              disabled={myTurn && view.phase === 'playing' && !canPlay}
+              style={{ marginLeft: i ? overlap : 0 }}
+              onPress={
+                view.phase === 'playing'
+                  ? () => {
+                      if (!canPlay) return;
+                      if (selected === c) {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                        onAction({ type: 'play', card: c });
+                        setSelected(null);
+                      } else {
+                        Haptics.selectionAsync().catch(() => {});
+                        setSelected(c);
+                      }
+                    }
+                  : undefined
+              }
+            />
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Group by suit (alternating colours), trumps first, strongest first within a suit. */
+function sortHand(hand: Card[], trump: Suit | null): Card[] {
+  const suitOrder: Suit[] = ['S', 'H', 'C', 'D'];
+  const order = trump ? [trump, ...suitOrder.filter((s) => s !== trump)] : suitOrder;
+  const rankOrder = (c: Card) => {
+    const r = c[0];
+    const ord = suitOf(c) === trump ? 'J9ATKQ87' : 'ATKQJ987';
+    return ord.indexOf(r);
+  };
+  return hand.slice().sort((a, b) => order.indexOf(suitOf(a)) - order.indexOf(suitOf(b)) || rankOrder(a) - rankOrder(b));
+}
+
+// ───────────────────────── Toasts ─────────────────────────
+
+function useToasts(view: BalootView, seats: SeatInfo[]) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const prevBaloot = useRef<number | null>(null);
+  const prevProjectTeam = useRef<number | null>(null);
+  const timer = useTimer();
+  useEffect(() => {
+    let m: string | null = null;
+    if (view.balootAnnounced !== null && prevBaloot.current === null) m = `${seats[view.balootAnnounced]?.name ?? ''}: ${t('baloot')}!`;
+    if (view.projectTeam !== null && prevProjectTeam.current === null) {
+      const decl = view.declarations.filter((d) => team(d.seat) === view.projectTeam);
+      const kinds = decl.flatMap((d) => d.kinds.map((k) => t(k as StringKey)));
+      if (kinds.length) m = `${team(view.seat) === view.projectTeam ? t('us') : t('them')}: ${kinds.join(' + ')}`;
+    }
+    prevBaloot.current = view.balootAnnounced;
+    prevProjectTeam.current = view.projectTeam;
+    if (m) {
+      setMsg(m);
+      timer.set(() => setMsg(null), 1800);
+    }
+  }, [view.balootAnnounced, view.projectTeam, view.declarations, view.seat, seats, timer]);
+  return msg;
+}
+
+// ───────────────────────── Round summary ─────────────────────────
+
+function RoundSummary({
+  view,
+  myTeam,
+  onAction,
+  onLeave,
+  seats,
+}: {
+  view: BalootView;
+  myTeam: number;
+  onAction: (a: BalootAction) => void;
+  onLeave: () => void;
+  seats: SeatInfo[];
+}) {
+  const r = view.lastRound;
+  const visible = (view.phase === 'roundOver' || view.phase === 'gameOver') && !!r;
+  const canDeal = view.legal.some((a) => a.type === 'nextRound');
+  if (!r) return null;
+  const rows: [string, number, number][] = [
+    [t('cards'), r.cardGame[myTeam], r.cardGame[1 - myTeam]],
+    [t('projects'), r.projects[myTeam], r.projects[1 - myTeam]],
+    [t('baloot'), r.baloot[myTeam], r.baloot[1 - myTeam]],
+    [t('total'), r.awarded[myTeam], r.awarded[1 - myTeam]],
+  ];
+  return (
+    <Modal visible={visible} transparent animationType="fade">
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalCard}>
+          <Text style={styles.modalTitle}>
+            {view.phase === 'gameOver' && view.winnerTeam !== null
+              ? `${view.winnerTeam === myTeam ? t('us') : t('them')} ${t('winner')}`
+              : `${t('roundSummary')} · ${r.contract.mode === 'sun' ? t('sun') : `${t('hokum')} ${SUIT_SYMBOL[r.contract.trump!]}`}`}
+          </Text>
+          {r.kaboot ? <Text style={styles.banner}>{t('kaboot')}</Text> : r.declarerFailed ? <Text style={[styles.banner, { color: colors.danger }]}>{t('khasara')}</Text> : null}
+          <ScrollView style={{ maxHeight: 320 }}>
+            <View style={styles.sheetRow}>
+              <Text style={[styles.sheetCell, styles.sheetHead]} />
+              <Text style={[styles.sheetCell, styles.sheetHead, { color: colors.us }]}>{t('us')}</Text>
+              <Text style={[styles.sheetCell, styles.sheetHead, { color: colors.them }]}>{t('them')}</Text>
+            </View>
+            {rows.map(([label, a, b]) => (
+              <View key={label} style={styles.sheetRow}>
+                <Text style={[styles.sheetCell, styles.sheetLabel]}>{label}</Text>
+                <Text style={styles.sheetCell}>{a}</Text>
+                <Text style={styles.sheetCell}>{b}</Text>
+              </View>
+            ))}
+            <View style={[styles.sheetRow, styles.sheetTotal]}>
+              <Text style={[styles.sheetCell, styles.sheetLabel]}>{t('scoreSheet')}</Text>
+              <Text style={[styles.sheetCell, styles.sheetBig]}>{view.scores[myTeam]}</Text>
+              <Text style={[styles.sheetCell, styles.sheetBig]}>{view.scores[1 - myTeam]}</Text>
+            </View>
+          </ScrollView>
+          {view.phase === 'gameOver' ? (
+            <Pressable style={styles.primaryBtn} onPress={onLeave}>
+              <Text style={styles.primaryText}>{t('backHome')}</Text>
+            </Pressable>
+          ) : canDeal ? (
+            <Pressable style={styles.primaryBtn} onPress={() => onAction({ type: 'nextRound' })}>
+              <Text style={styles.primaryText}>{t('nextRound')}</Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.waitText}>
+              {t('dealer')}: {seats[view.turn]?.name ?? ''} …
+            </Text>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// ───────────────────────── Styles ─────────────────────────
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.felt },
+  scoreBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 },
+  leaveBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center' },
+  leaveText: { color: colors.textDim, fontSize: 16 },
+  scores: { flexDirection: 'row', gap: 8, flex: 1 },
+  chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, borderWidth: 1.5, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: colors.panel },
+  chipLabel: { fontWeight: '700', fontSize: 13 },
+  chipValue: { color: colors.text, fontWeight: '800', fontSize: 18 },
+  chipTricks: { color: colors.textDim, fontSize: 12 },
+  contract: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder },
+  contractText: { color: colors.gold, fontWeight: '800', fontSize: 15 },
+  contractDim: { color: colors.textDim, fontSize: 13 },
+  table: { flex: 1, margin: 10, borderRadius: 140, backgroundColor: colors.feltLight, borderWidth: 6, borderColor: '#3B2A17', alignItems: 'center', justifyContent: 'center', ...shadow },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  buyer: { alignItems: 'center', gap: 8 },
+  caption: { color: colors.goldSoft, fontSize: 13, fontWeight: '600' },
+  seat: { position: 'absolute', alignItems: 'center', width: 110 },
+  seatTop: { top: 8 },
+  seatLeft: { left: 0, top: '38%' },
+  seatRight: { right: 0, top: '38%' },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#24473A', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.panelBorder },
+  avatarTurn: { borderColor: colors.turnGlow, shadowColor: colors.turnGlow, shadowOpacity: 0.9, shadowRadius: 10, elevation: 10 },
+  avatarText: { color: colors.text, fontWeight: '800', fontSize: 18 },
+  dealerChip: { position: 'absolute', right: -6, bottom: -4, backgroundColor: colors.gold, color: colors.ink, fontWeight: '900', fontSize: 10, borderRadius: 8, paddingHorizontal: 4, overflow: 'hidden' },
+  seatName: { color: colors.text, fontSize: 12, marginTop: 3, maxWidth: 110 },
+  backs: { flexDirection: 'row', marginTop: 3 },
+  miniBack: { width: 14, height: 20, borderRadius: 3, backgroundColor: '#7A1E2C', borderWidth: 1, borderColor: colors.gold },
+  declarerTag: { position: 'absolute', top: -4, left: 24, color: colors.gold, fontSize: 14 },
+  bubble: { marginTop: 4, backgroundColor: colors.cardFace, paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
+  bubbleText: { color: colors.ink, fontWeight: '800', fontSize: 13 },
+  shown: { flexDirection: 'row', marginTop: 4, paddingLeft: 6 },
+  toast: { position: 'absolute', bottom: 16, backgroundColor: colors.gold, paddingHorizontal: 16, paddingVertical: 8, borderRadius: radius.pill, ...shadow },
+  toastText: { color: colors.ink, fontWeight: '800' },
+  actionPanel: { minHeight: 56, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 10 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  actionBtn: { backgroundColor: colors.gold, paddingHorizontal: 18, paddingVertical: 11, borderRadius: radius.pill, minWidth: 76, alignItems: 'center', ...shadow },
+  actionText: { color: colors.ink, fontWeight: '800', fontSize: 15 },
+  passBtn: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder },
+  passText: { color: colors.text },
+  turnText: { color: colors.turnGlow, fontWeight: '800', fontSize: 15 },
+  waitText: { color: colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 },
+  handWrap: { alignItems: 'center', paddingTop: 18, minHeight: 130 },
+  hand: { flexDirection: 'row', justifyContent: 'center' },
+  hint: { position: 'absolute', top: -4, color: colors.goldSoft, fontSize: 12 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  modalCard: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  modalTitle: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
+  banner: { color: colors.goldSoft, fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
+  sheetRow: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
+  sheetCell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 16 },
+  sheetHead: { fontWeight: '800' },
+  sheetLabel: { color: colors.textDim, textAlign: 'left' },
+  sheetTotal: { borderBottomWidth: 0, marginTop: 6 },
+  sheetBig: { fontSize: 22, fontWeight: '900', color: colors.goldSoft },
+  primaryBtn: { marginTop: 16, backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center' },
+  primaryText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+});

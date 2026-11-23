@@ -2,69 +2,80 @@
 
 This file is the single source of truth for what is done and what comes next.
 Every development run (manual or scheduled every 3 hours) must:
-1. Read this file and `README.md` first.
+1. Read this file and `README.md` first (and `docs/rules/<game>.md` for the game you touch).
 2. Pick the highest-priority unchecked items, finish them completely with tests.
-3. Run `npm run typecheck && npm test` (and `npm run lint` once configured) — all green.
-4. Update this file: tick items with the date, add a changelog entry, re-prioritize.
-5. Commit and push to `claude/card-games-multiplayer-ployuo` only.
+3. Run `npm run typecheck && npm test` — all green. (Add `npm run lint` once ESLint is configured.)
+4. If you touched UI, bundle it: `npx expo export --platform android` (and optionally web + Playwright screenshots to eyeball the result).
+5. Update this file: tick items with the date, add a changelog entry, re-prioritize, list known issues.
+6. Commit and push to `claude/card-games-multiplayer-ployuo` only.
 
-Legend: `[x]` done · `[~]` partial / in progress · `[ ]` not started · **P0** highest priority
+Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest priority
 
 ---
 
 ## Roadmap
 
 ### Foundation
-- [x] Expo (SDK 58) + TypeScript + Expo Router scaffold, iOS/Android config — 2026-11-23
-- [x] Seeded RNG + generic card model (`src/engine`) — 2026-11-23
-- [x] Jest test harness for pure engine code — 2026-11-23
-- [~] Generic `GameEngine` interface (init / legal actions / apply / per-seat view)
-- [ ] ESLint config (`npx expo lint`) wired into the run checklist
-- [ ] CI workflow (GitHub Actions: typecheck + test)
+- [x] Expo SDK 58 + TypeScript + Expo Router (`src/app`), iOS/Android config & permissions — 2026-11-23
+- [x] Seeded RNG, card model, generic `GameEngine` interface (`src/engine`) — 2026-11-23
+- [x] Jest (plain Node, babel-preset-expo) for engine + networking — 2026-11-23
+- [x] GitHub Actions CI: typecheck + tests — 2026-11-23
+- [x] Web target (react-native-web) for quick visual checks — 2026-11-23
+- [ ] P1 ESLint (`npx expo lint`) + add to CI and run checklist
+- [ ] P1 Persist profile/settings (name, language, relay URL, house rules) — AsyncStorage/SecureStore
+- [ ] P2 Sound effects (expo-audio): deal, card play, trick collect, Baloot call
 
 ### Games
-- [~] **P0 Baloot (Saudi)** — engine, rules doc, tests, bots, table UI
-  - [ ] Dealing (5 + bidding card, then 3/2) counter-clockwise
-  - [ ] Bidding: Hokum / Sun / Ashkal / pass, two rounds, redeal
-  - [ ] Trick play with full follow / trump / over-trump obligations
-  - [ ] Projects: Sira, 50, 100, 400, Baloot + comparison between teams
-  - [ ] Scoring: raw→game points, rounding, Khasara, Kaboot, ties
-  - [ ] Doubling: Double / Three / Four / Qahwa (Sun 100 restriction)
-  - [ ] Game to 152
-- [ ] P1 Tarneeb (Levant) — bidding 7–13, trump chosen by winner
-- [ ] P1 Trix (Kingdoms) — King of Hearts, Queens, Diamonds, Slaps, Trix
-- [ ] P2 Hand / Hand Saudi (Rummy family)
-- [ ] P2 Estimation
-- [ ] P2 Kout (Kuwait)
-- [ ] P2 400 (Lebanon)
+- [x] **Baloot (Saudi)** engine — 2026-11-23 (see `docs/rules/baloot.md`)
+  - [x] Deal 3+2, buyer card, 3/2 completion, anticlockwise, dealer rotates right
+  - [x] Bidding: Hokum / Sun / Ashkal / pass, overcall lap, round 2 suits, redeal
+  - [x] Double / Three / Four / Qahwa, locked play, Sun 100-rule
+  - [x] Play obligations (follow, trump, over-trump, third-hand Ekka rule)
+  - [x] Projects Sira/50/100/400 + comparison; Baloot incl. swallow rule
+  - [x] Scoring: pagat rounding & tie-breaks, Khasara, Kaboot, ×multipliers, 152, Qahwa win
+  - [ ] P1 House-rule toggles in UI (first lead: dealer-right vs buyer; Ashkal in round 2 (Riyadh); Kawesh redeal; 3rd round on Ace)
+  - [ ] P1 Explicit "Ekka" call + "Sawa" (claim remaining tricks) as in real play
+  - [ ] P2 Let the declaring player choose which projects to declare (currently best combination auto-picked)
+  - [ ] P2 Timeline of the round (who bid what) + full match score sheet ("النشرة") screen
+- [ ] **P0 Tarneeb** (Levant): bid 7–13, bidder names trump, 41 target — next game to add
+- [ ] P1 Trix (Kingdoms): King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
+- [ ] P2 Hand / Hand Saudi (Rummy family), Estimation, Kout Bo 6, 400 (Lebanon)
 - [ ] P3 Basra, Spades, Hearts, Konkan, Solitaire
 
 ### Multiplayer
-- [ ] P0 Host-authoritative session layer (`src/net/session`): seats, bots fill empty seats, per-seat views
-- [ ] P0 Message protocol (versioned JSON) + reconnection with resume token
-- [ ] P0 Internet play: WebSocket relay server (`server/`) with room codes
-- [ ] P1 Local WiFi: device hosts a TCP/WebSocket server + mDNS/Bonjour discovery (`_majliscards._tcp`) — needs dev build (react-native-tcp-socket, react-native-zeroconf)
-- [ ] P1 Bluetooth: BLE (react-native-ble-plx + peripheral) or Nearby Connections (Android) / Multipeer Connectivity (iOS) via Expo config plugin + native module
-- [ ] P2 Mixed tables (some seats on LAN/BT, some over internet via host bridge)
-- [ ] P2 Spectators
+- [x] Host-authoritative `HostSession`: seats, reconnect tokens, bots fill open/disconnected seats, per-seat views — 2026-11-23
+- [x] Versioned JSON protocol + input validation (`src/net/protocol.ts`) — 2026-11-23
+- [x] Internet relay server (`server/relay.js`, room codes, heartbeat) + client/host transports, integration-tested — 2026-11-23
+- [ ] **P0 Local WiFi hosting**: phone runs a TCP/WebSocket server (react-native-tcp-socket) and advertises `_majliscards._tcp` via mDNS (react-native-zeroconf); clients discover & join. Needs dev build + config plugin. Reuse `HostSession.attach()` with a socket-backed `Connection`.
+- [ ] **P0 Bluetooth**: Android Nearby Connections / iOS Multipeer Connectivity via an Expo native module (or BLE GATT with react-native-ble-plx + peripheral lib). Message framing + MTU chunking.
+- [ ] P1 Auto-reconnect in `TableClient` (retry with backoff, resend hello with token)
+- [ ] P1 Seat picking / team selection in host lobby; kick; host migration on host disconnect
+- [ ] P1 Deploy relay (Fly.io/Render) + `wss://` default URL; rate limiting
+- [ ] P2 Mixed tables (LAN/BT peers + relay peers on one host), spectators
+- [ ] P2 Chat & emotes UI (protocol already supports `chat`/`emote`)
 
 ### UI / UX
-- [ ] P0 Home, game picker, lobby (create / join by code / nearby), table screen
-- [ ] P0 Card component + fan hand with drag/tap-to-play, trick animations (Reanimated)
-- [ ] P1 Score sheet (Saudi "qaid" style), round summary, project reveal animation
-- [ ] P1 Arabic + English, full RTL
-- [ ] P1 Haptics, sounds, turn timer, emotes / quick chat
-- [ ] P2 Tablet + landscape layouts, accessibility labels, reduced motion
-- [ ] P2 Settings: card back/table themes, house rules toggles
+- [x] Home, game picker, Baloot lobby (bots / host / join), host waiting room with room code — 2026-11-23
+- [x] Table: oval felt, seat badges w/ turn glow, dealer chip, bid bubbles, buyer card, trick layout, tap-to-select / tap-again-to-play, haptics, project/Baloot toasts, round summary sheet — 2026-11-23
+- [x] English + Arabic strings, language toggle — 2026-11-23
+- [ ] P1 Full RTL layout when Arabic is active (I18nManager + mirrored seats)
+- [ ] P1 Card play animation from hand to table and trick collection sweep toward winner (Reanimated shared transitions)
+- [ ] P1 Turn timer ring on the active seat; auto-play on timeout (online)
+- [ ] P1 Landscape / tablet layout
+- [ ] P2 Card back & table themes, large-card accessibility mode, reduced-motion support
+- [ ] P2 Custom fonts (e.g. an Arabic display font) and app icon/splash art
 
 ### AI
-- [ ] P0 Baloot bot (rule-legal, heuristic: bid strength, partner signals)
-- [ ] P2 Difficulty levels, bot "thinking" delay to feel human
+- [x] Baloot heuristic bot (bid strength, boss-card leads, feeding partner, cheap wins) — 2026-11-23
+- [ ] P1 Card tracking (voids, remaining trumps) and partner signalling; smarter doubling
+- [ ] P2 Difficulty levels (easy/normal/hard), Monte-Carlo sampling for hard
 
 ---
 
 ## Known issues
-- None yet.
+- Local WiFi/Bluetooth are not implemented yet; the lobby shows a note. Online play needs `npm run server` reachable from phones (default `ws://localhost:8787` only works on simulators/web).
+- The Hokum bidder's own bid bubble is not shown near their hand (only opponents' bubbles).
+- `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
-- **2026-11-23 — Run 1 (bootstrap):** Project scaffold, iOS/Android permissions for local network & Bluetooth, seeded RNG, card model, test harness, this tracker. Scheduled task set up to continue every 3 hours.
+- **2026-11-23 — Run 1 (bootstrap):** Expo app scaffold with iOS/Android network & Bluetooth permissions. Full Saudi Baloot engine researched from pagat + Jawaker (bidding with overcalls/Ashkal, doubling to Qahwa, Hokum obligations incl. Ekka rule, projects & Baloot, exact rounding/tie-break scoring, Kaboot) with 56 rule tests and 12 full bot-vs-bot matches checked for invariants. Host-authoritative session, protocol, internet relay with integration test. Polished table UI with Arabic/English, verified via Android bundle + web screenshots; fixed timers being cancelled by state updates. CI added. Scheduled task runs every 3 hours.
