@@ -36,6 +36,12 @@ export interface HostSessionOptions<State, Action> {
    * Checked before the normal turn action; return null to do nothing.
    */
   botInterrupt?: (state: State, seat: number) => Action | null;
+  /**
+   * Turn timer for connected humans (online tables). When it runs out, the host plays the
+   * bot's move for that seat, like a real table moving on. Off when 0/undefined.
+   */
+  turnTimeoutMs?: number;
+  now?: () => number;
   /** Fill seats that are still open with bots when the game starts. */
   scheduler?: Scheduler;
   makeToken?: () => string;
@@ -52,6 +58,9 @@ export class HostSession<State, Action, View, Config = unknown> {
   private seq = 0;
   private seats: SeatSlot[];
   private botTimer: unknown = null;
+  private turnTimer: unknown = null;
+  private turnDeadline: number | null = null;
+  private turnArmedSeq = -1;
   private readonly scheduler: Scheduler;
   private started = false;
   private readonly makeToken: () => string;
@@ -144,6 +153,7 @@ export class HostSession<State, Action, View, Config = unknown> {
   dispose() {
     if (this.botTimer !== null) this.scheduler.clearTimeout(this.botTimer);
     this.botTimer = null;
+    this.clearTurnTimer();
     this.seats.forEach((s) => s.conn?.close());
   }
 
@@ -228,16 +238,46 @@ export class HostSession<State, Action, View, Config = unknown> {
   private sendState(seat: number) {
     const conn = this.seats[seat].conn;
     if (!conn) return;
+    const now = (this.opts.now ?? Date.now)();
     conn.send({
       t: 'state',
       seq: this.seq,
       view: this.engine.view(this.state, seat),
       pending: this.engine.pendingSeats(this.state),
       seats: this.seatInfo(),
+      ...(this.turnDeadline !== null ? { turnMs: Math.max(0, this.turnDeadline - now) } : {}),
     });
   }
 
+  private clearTurnTimer() {
+    if (this.turnTimer !== null) this.scheduler.clearTimeout(this.turnTimer);
+    this.turnTimer = null;
+    this.turnDeadline = null;
+  }
+
+  /** (Re)start the turn clock once per state change, for pending seats played by connected humans. */
+  private armTurnTimer() {
+    const ms = this.opts.turnTimeoutMs ?? 0;
+    if (this.turnArmedSeq === this.seq && this.turnTimer !== null) return;
+    this.clearTurnTimer();
+    this.turnArmedSeq = this.seq;
+    if (!ms || !this.started || this.engine.isOver(this.state)) return;
+    const humans = this.engine.pendingSeats(this.state).filter((s) => !this.isBotControlled(s));
+    if (!humans.length) return;
+    const seqAtArm = this.seq;
+    this.turnDeadline = (this.opts.now ?? Date.now)() + ms;
+    this.turnTimer = this.scheduler.setTimeout(() => {
+      this.turnTimer = null;
+      this.turnDeadline = null;
+      if (this.seq !== seqAtArm) return;
+      const seat = this.engine.pendingSeats(this.state).find((s) => !this.isBotControlled(s));
+      if (seat === undefined) return;
+      this.applyAction(seat, this.opts.bot(this.state, seat)); // auto-play on timeout
+    }, ms);
+  }
+
   private broadcast() {
+    this.armTurnTimer();
     this.seats.forEach((_, i) => this.sendState(i));
   }
 

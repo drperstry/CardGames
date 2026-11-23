@@ -14,6 +14,8 @@ export interface Settings {
   name: string;
   lang: 'en' | 'ar' | null; // null = follow the device
   relayUrl: string;
+  /** Seconds per turn on online tables you host (0 = no limit). */
+  turnSeconds: number;
   baloot: BalootHouseRules;
   tarneeb: TarneebHouseRules;
 }
@@ -22,6 +24,7 @@ const DEFAULTS: Settings = {
   name: '',
   lang: null,
   relayUrl: DEFAULT_RELAY_URL,
+  turnSeconds: 30,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
   tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
 };

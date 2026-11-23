@@ -15,6 +15,8 @@ export interface TableSnapshot<View> {
   attempts: number;
   /** Game the host is running (from `welcome`). */
   gameId: string | null;
+  /** Local-clock time when the current turn auto-plays (online turn timer), or null. */
+  turnEndsAt: number | null;
 }
 
 export interface TableClientOptions {
@@ -51,6 +53,7 @@ export class TableClient<View, Action> {
     emotes: [],
     attempts: 0,
     gameId: null,
+    turnEndsAt: null,
   };
   private listeners = new Set<(s: TableSnapshot<View>) => void>();
   private seq = 0;
@@ -85,7 +88,12 @@ export class TableClient<View, Action> {
         case 'welcome':
           return this.set({ status: 'seated', seat: m.seat, token: m.token, attempts: 0, error: null, gameId: m.gameId });
         case 'state':
-          return this.set({ view: m.view as View, pending: m.pending, seats: m.seats });
+          return this.set({
+            view: m.view as View,
+            pending: m.pending,
+            seats: m.seats,
+            turnEndsAt: m.turnMs !== undefined ? this.now() + m.turnMs : null,
+          });
         case 'error':
           return this.set({ status: 'error', error: m.message });
         case 'chat':

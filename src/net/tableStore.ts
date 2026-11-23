@@ -34,13 +34,14 @@ const bump = () => {
 export const getRelayUrl = () => getSettings().relayUrl;
 export const setRelayUrl = (u: string) => updateSettings({ relayUrl: u.trim() || DEFAULT_RELAY_URL });
 
-function newHostSession(gameId: string) {
+function newHostSession(gameId: string, online = false) {
   const def = getGameDef(gameId);
   return new HostSession(def.engine, def.config(), randomSeed(), {
     seatCount: def.seatCount,
     bot: def.bot,
     botDelayMs: def.botDelayMs,
     botInterrupt: def.botInterrupt,
+    turnTimeoutMs: online ? getSettings().turnSeconds * 1000 : 0,
   });
 }
 
@@ -73,7 +74,7 @@ export function startBotTable(gameId: string, name: string) {
 
 export async function hostOnlineTable(gameId: string, name: string): Promise<string> {
   leaveTable();
-  const session = newHostSession(gameId);
+  const session = newHostSession(gameId, true);
   const client = attachLocalPlayer(session, name);
   const relay = hostOnRelay(getRelayUrl(), (conn) => session.attach(conn));
   active = { kind: 'host', gameId, client, session, relay, started: false };

@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '../i18n';
 import { getRelayUrl, hostOnlineTable, joinOnlineTable, setRelayUrl, startBotTable } from '../net/tableStore';
-import { getPlayerName } from '../ui/profile';
+import { getPlayerName } from './profile';
+import { updateSettings, useSettings } from '../settings';
 import { colors, radius, shadow } from '../ui/theme';
 
 export interface GameLobbyProps {
@@ -21,6 +22,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
   const [relay, setRelay] = useState(getRelayUrl());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { turnSeconds } = useSettings();
   const name = () => getPlayerName(lang === 'ar' ? 'أنا' : 'Me');
 
   const go = () => router.push('/table');
@@ -92,6 +94,21 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
 
       {extra}
 
+      <Text style={styles.label}>{t('turnTimer')}</Text>
+      <View style={styles.timerRow}>
+        {[0, 20, 30, 45, 60].map((n) => (
+          <Pressable
+            key={n}
+            onPress={() => updateSettings({ turnSeconds: n })}
+            style={[styles.timerOpt, turnSeconds === n && styles.timerOptOn]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: turnSeconds === n }}
+          >
+            <Text style={[styles.timerText, turnSeconds === n && styles.timerTextOn]}>{n ? `${n}s` : t('noLimit')}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       <Text style={styles.label}>{t('relayServer')}</Text>
       <TextInput value={relay} onChangeText={setRelay} autoCapitalize="none" autoCorrect={false} style={styles.input} placeholderTextColor={colors.textDim} />
     </ScrollView>
@@ -128,5 +145,10 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, marginTop: 8 },
   note: { backgroundColor: colors.panel, borderRadius: radius.md, padding: 14 },
   noteText: { color: colors.textDim, lineHeight: 20 },
+  timerRow: { flexDirection: 'row', gap: 8 },
+  timerOpt: { flex: 1, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center' },
+  timerOptOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  timerText: { color: colors.text, fontWeight: '700' },
+  timerTextOn: { color: colors.ink },
   label: { color: colors.textDim, fontSize: 13, marginTop: 24, marginBottom: 6 },
 });

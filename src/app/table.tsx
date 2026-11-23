@@ -3,11 +3,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useLang } from '../i18n';
 import { leaveTable, startHostedGame, useTable } from '../net/tableStore';
 import { TABLE_VIEWS } from '../ui/tables';
+import { useCountdown } from '../ui/table/shared';
 import { colors, radius } from '../ui/theme';
 
 export default function TableScreen() {
   const { t } = useLang();
   const { table, snap } = useTable();
+  const secondsLeft = useCountdown(snap?.turnEndsAt ?? null);
 
   const leave = () => {
     leaveTable();
@@ -85,6 +87,15 @@ export default function TableScreen() {
   return (
     <View style={{ flex: 1 }}>
       <GameTable view={snap.view} seats={snap.seats} onAction={(a: unknown) => table.client.act(a)} onLeave={leave} />
+      {secondsLeft !== null && snap.status === 'seated' ? (
+        <View
+          style={[styles.clock, snap.pending.includes(snap.seat ?? -1) && styles.clockMine, secondsLeft <= 5 && styles.clockUrgent]}
+          pointerEvents="none"
+          accessibilityLabel={`${secondsLeft} ${t('secondsLeft')}`}
+        >
+          <Text style={styles.clockText}>⏱ {secondsLeft}</Text>
+        </View>
+      ) : null}
       {snap.status === 'reconnecting' ? (
         <View style={styles.reconnecting} pointerEvents="box-none">
           <ActivityIndicator color={colors.ink} />
@@ -121,6 +132,10 @@ const styles = StyleSheet.create({
   btn: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 32, minWidth: 220, alignItems: 'center' },
   btnSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.panelBorder },
   btnText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+  clock: { position: 'absolute', top: 54, left: 14, backgroundColor: colors.panel, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: colors.panelBorder },
+  clockMine: { backgroundColor: colors.gold, borderColor: colors.gold },
+  clockUrgent: { backgroundColor: colors.danger, borderColor: colors.danger },
+  clockText: { color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] },
   reconnecting: { position: 'absolute', top: 60, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
   reconnectingText: { color: colors.ink, fontWeight: '800' },
   reconnectNow: { color: colors.ink, textDecorationLine: 'underline', fontWeight: '700' },

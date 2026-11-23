@@ -14,7 +14,7 @@ const settle = () => new Promise((r) => setImmediate(r));
 function manualScheduler() {
   const q: { fn: () => void; id: number }[] = [];
   let n = 0;
-  const s: Scheduler & { runAll(): number } = {
+  const s: Scheduler & { runAll(): number; runNext(): boolean } = {
     setTimeout(fn) {
       q.push({ fn, id: ++n });
       return n;
@@ -22,6 +22,11 @@ function manualScheduler() {
     clearTimeout(h) {
       const i = q.findIndex((t) => t.id === h);
       if (i >= 0) q.splice(i, 1);
+    },
+    runNext() {
+      const t = q.shift();
+      t?.fn();
+      return !!t;
     },
     runAll() {
       let ran = 0;
@@ -97,6 +102,40 @@ describe('HostSession', () => {
     const back = connect(session, 'Ali', token);
     await settle();
     expect(back.client.snapshot.seat).toBe(0);
+  });
+});
+
+describe('turn timer', () => {
+  it('tells clients the time left and auto-plays for a stalling human', async () => {
+    const scheduler = manualScheduler();
+    let now = 1_000;
+    const session = new HostSession(balootEngine, { firstDealer: 3 }, 5, {
+      seatCount: 4,
+      bot: balootBot,
+      scheduler,
+      turnTimeoutMs: 30_000,
+      now: () => now,
+    });
+    const me = connect(session, 'Slow');
+    await settle();
+    session.start();
+    await settle();
+    // Seat 0 opens the bidding (dealer 3) and the clock is running.
+    expect(session.getState().turn).toBe(0);
+    expect(me.client.snapshot.turnEndsAt).not.toBeNull();
+    now += 30_000;
+    expect(scheduler.runNext()).toBe(true); // only the turn timer is pending → host plays for seat 0
+    await settle();
+    expect(session.getState().bids[0]?.seat).toBe(0);
+  });
+
+  it('no timer when it is a bot’s turn or the option is off', async () => {
+    const { session } = makeSession();
+    const me = connect(session, 'Me');
+    await settle();
+    session.start();
+    await settle();
+    expect(me.client.snapshot.turnEndsAt).toBeNull();
   });
 });
 

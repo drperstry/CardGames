@@ -22,7 +22,8 @@ export type ClientMsg =
 
 export type HostMsg =
   | { t: 'welcome'; seat: number; token: string; gameId: string }
-  | { t: 'state'; seq: number; view: unknown; pending: number[]; seats: SeatInfo[] }
+  /** `turnMs`: time left (ms) before the host auto-plays for the pending human seat(s); absent = no timer. */
+  | { t: 'state'; seq: number; view: unknown; pending: number[]; seats: SeatInfo[]; turnMs?: number }
   | { t: 'rejected'; seq: number; reason: string }
   | { t: 'error'; code: 'version' | 'full' | 'bad-message'; message: string }
   | { t: 'chat'; seat: number; text: string }

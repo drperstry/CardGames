@@ -7,6 +7,17 @@ import type { SeatInfo } from '../../net/protocol';
 import { PlayingCard } from '../PlayingCard';
 import { colors, radius } from '../theme';
 
+/** Seconds left until `endsAt` (local clock), ticking 4×/s; null when no timer. */
+export function useCountdown(endsAt: number | null): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (endsAt === null) return;
+    const h = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(h);
+  }, [endsAt]);
+  return endsAt === null ? null : Math.max(0, Math.ceil((endsAt - now) / 1000));
+}
+
 /** Shared table pieces used by every game's table view. */
 export type Pos = 'bottom' | 'right' | 'top' | 'left';
 export const POS: Pos[] = ['bottom', 'right', 'top', 'left'];
