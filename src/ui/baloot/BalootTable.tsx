@@ -562,7 +562,8 @@ const styles = StyleSheet.create({
   turnText: { color: colors.turnGlow, fontWeight: '800', fontSize: 15 },
   waitText: { color: colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 },
   handWrap: { alignItems: 'center', paddingTop: 30, minHeight: 142 },
-  hand: { flexDirection: 'row', justifyContent: 'center' },
+  // Cards always fan left-to-right (corner indices on the left), even in Arabic.
+  hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
   hint: { position: 'absolute', top: -4, color: colors.goldSoft, fontSize: 12, textAlign: 'center', paddingHorizontal: 16 },
   hintWarn: { color: '#FF9C8F', fontWeight: '700', top: -16 },
   catchFloating: { position: 'absolute', top: 10, right: 18, backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, ...shadow },

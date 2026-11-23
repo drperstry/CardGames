@@ -297,7 +297,8 @@ const styles = StyleSheet.create({
   turnText: { color: colors.turnGlow, fontWeight: '800', fontSize: 15 },
   waitText: { color: colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 },
   handWrap: { alignItems: 'center', paddingTop: 26, minHeight: 130 },
-  hand: { flexDirection: 'row', justifyContent: 'center' },
+  // Cards always fan left-to-right (corner indices on the left), even in Arabic.
+  hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
   hint: { position: 'absolute', top: -2, color: colors.goldSoft, fontSize: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },

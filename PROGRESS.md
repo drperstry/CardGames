@@ -47,7 +47,8 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [ ] P2 Smarter bot: card counting, partner-aware bidding
 - [x] **Trix (Kingdoms)** — 2026-11-23 (see `docs/rules/trix.md`): 7♥ owner starts, 4 kingdoms × 5 contracts, King of Hearts / Queens / Diamonds / Collections / Trix layout, exposing (doubling) with exact pagat scoring, early deal end, partners variant, heart-lead restriction, bot, table UI with layout view. 16 tests incl. zero-sum 20-deal games.
   - [ ] P2 Trix Complex variant; throw-in on four 2s; forced penalty discard variant
-- [ ] **P0 Estimation** — next game to add: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
+- [ ] **Estimation** — BLOCKED on rules: sources conflict on core rules; see `docs/research/estimation.md` for a proposal the owner should confirm
+- [ ] **P0 Kout Bo 6** (Kuwait) — next game to add: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
 - [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6, 400 (Lebanon)
 - [ ] P3 Basra, Spades, Hearts, Konkan, Solitaire
 
@@ -59,7 +60,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] Host-authoritative `HostSession`: seats, reconnect tokens, bots fill open/disconnected seats, per-seat views — 2026-11-23
 - [x] Versioned JSON protocol + input validation (`src/net/protocol.ts`) — 2026-11-23
 - [x] Internet relay server (`server/relay.js`, room codes, heartbeat) + client/host transports, integration-tested — 2026-11-23
-- [ ] **P0 Local WiFi hosting**: phone runs a TCP/WebSocket server (react-native-tcp-socket) and advertises `_majliscards._tcp` via mDNS (react-native-zeroconf); clients discover & join. Needs dev build + config plugin. Reuse `HostSession.attach()` with a socket-backed `Connection`.
+- [ ] **P0 Local WiFi hosting** (needs device testing: `react-native-tcp-socket` 6.4.3 and `react-native-zeroconf` 0.17.7 don't declare new-architecture support for RN 0.88 — verify in a dev build before adopting, or write an Expo module): phone runs a TCP/WebSocket server (react-native-tcp-socket) and advertises `_majliscards._tcp` via mDNS (react-native-zeroconf); clients discover & join. Needs dev build + config plugin. Reuse `HostSession.attach()` with a socket-backed `Connection`.
 - [ ] **P0 Bluetooth**: Android Nearby Connections / iOS Multipeer Connectivity via an Expo native module (or BLE GATT with react-native-ble-plx + peripheral lib). Message framing + MTU chunking.
 - [x] Auto-reconnect in `TableClient` (backoff, reclaims seat by token, "Reconnecting…" banner with retry) — 2026-11-23
 - [x] Relay hardening: `/healthz`, per-connection rate limits, room cap, graceful shutdown; Dockerfile + fly.toml — 2026-11-23
@@ -72,7 +73,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] Home, game picker, Baloot lobby (bots / host / join), host waiting room with room code — 2026-11-23
 - [x] Table: oval felt, seat badges w/ turn glow, dealer chip, bid bubbles, buyer card, trick layout, tap-to-select / tap-again-to-play, haptics, project/Baloot toasts, round summary sheet — 2026-11-23
 - [x] English + Arabic strings, language toggle — 2026-11-23
-- [ ] P1 Full RTL layout when Arabic is active (I18nManager + mirrored seats)
+- [x] RTL layout when Arabic is active (root `direction`, no restart); seats stay physical, hand fans stay left-to-right — 2026-11-23
 - [ ] P1 Card play animation from hand to table and trick collection sweep toward winner (Reanimated shared transitions)
 - [x] Online turn timer: host auto-plays the bot move on timeout; countdown pill (setting off/20/30/45/60s) — 2026-11-23
 - [ ] P1 Landscape / tablet layout
