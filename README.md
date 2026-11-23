@@ -1,0 +1,35 @@
+# Majlis Cards
+
+Cross-platform (iOS + Android) multiplayer card games — Baloot first, then Tarneeb, Trix, Hand, Estimation, Kout and more — playable with bots, over local WiFi, Bluetooth, or the internet.
+
+## Stack
+- **Expo SDK 58 / React Native 0.88 / TypeScript**, Expo Router (`src/app`), Reanimated for animation.
+- Native networking modules (TCP, mDNS, Bluetooth) need a **development build** (`npx expo run:ios|android` or `eas build --profile development`); Expo Go only runs bot/online play.
+
+## Architecture
+```
+src/
+  engine/        Generic, pure TS: cards, seeded RNG, GameEngine interface
+  games/<game>/  Pure rules engine per game + bots + __tests__ (no React imports)
+  net/           Protocol, host-authoritative session, transports (local, relay WS, LAN, BLE)
+  ui/            Reusable components (Card, Hand, Table, ScoreSheet)
+  i18n/          English + Arabic strings (RTL)
+  app/           Expo Router screens
+server/          Node WebSocket relay for internet rooms (room codes)
+docs/rules/      Researched rules per game, with sources
+PROGRESS.md      To-do list and progress log (read this first)
+```
+
+### Principles
+- **Engines are pure and deterministic**: `apply(state, action) → newState`, throw on illegal moves, seeded RNG owned by the host. Every rule has a unit test.
+- **Host-authoritative**: the host device (or bot-only local game) runs the engine; clients only send intents and receive their own seat's view (hidden hands are never sent).
+- **Transports are swappable**: the session layer doesn't care whether a seat is a bot, local, LAN, Bluetooth or internet.
+
+## Commands
+```bash
+npm install          # .npmrc sets legacy-peer-deps
+npm start            # Expo dev server
+npm test             # Jest (engine + protocol tests)
+npm run typecheck
+npm run server       # internet relay on :8787
+```
