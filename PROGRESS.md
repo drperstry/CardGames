@@ -48,7 +48,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] **Trix (Kingdoms)** — 2026-11-23 (see `docs/rules/trix.md`): 7♥ owner starts, 4 kingdoms × 5 contracts, King of Hearts / Queens / Diamonds / Collections / Trix layout, exposing (doubling) with exact pagat scoring, early deal end, partners variant, heart-lead restriction, bot, table UI with layout view. 16 tests incl. zero-sum 20-deal games.
   - [ ] P2 Trix Complex variant; throw-in on four 2s; forced penalty discard variant
 - [ ] **Estimation** — BLOCKED on rules: sources conflict on core rules; see `docs/research/estimation.md` for a proposal the owner should confirm
-- [ ] **P0 Kout Bo 6** (Kuwait) — next game to add: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
+- [ ] **Kout Bo 4 / Bo 6** — rules partly unclear (joker leads); see `docs/research/kout.md`. Bo 6 also needs a 6-seat table layout: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
 - [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6, 400 (Lebanon)
 - [ ] P3 Basra, Spades, Hearts, Konkan, Solitaire
 
@@ -67,7 +67,8 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [ ] P1 Seat picking / team selection in host lobby; kick; host migration on host disconnect
 - [ ] P1 Actually deploy the relay and put its `wss://` URL in `eas.json` (needs the owner's hosting account)
 - [ ] P2 Mixed tables (LAN/BT peers + relay peers on one host), spectators
-- [ ] P2 Chat & emotes UI (protocol already supports `chat`/`emote`)
+- [x] Quick chat: preset phrases (Arabic/English) + emoji, bubbles for everyone at the table — 2026-11-23
+- [ ] P2 Bots react with emotes (e.g. after a Kaboot or a caught cheat)
 
 ### UI / UX
 - [x] Home, game picker, Baloot lobby (bots / host / join), host waiting room with room code — 2026-11-23
@@ -94,6 +95,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-23 — Run 7:** Arabic RTL layout; quick chat & emotes; expo-doctor 20/20 (splash plugin, Jest 30); Estimation and Kout researched but on hold for rules decisions (docs/research/).
 - **2026-11-23 — Run 6 (Trix + turn timer):** Third game, Trix (Kingdoms), with engine, bot, 16 tests, table UI and house rules. Online turn timer with host auto-play. 116 tests total.
 - **2026-11-23 — Run 5 (Tarneeb):** Second game: Tarneeb engine, bot, 21 tests, table UI and lobby with house rules. Refactored to a game registry, generic lobby/table route and shared table components. 98 tests total.
 - **2026-11-23 — Run 4 (setup & deployment):** Setup and deployment guides; EAS profiles; relay made production-ready (health check, rate limits, Docker, Fly.io); auto-reconnect for online players; persisted settings and lobby house-rule toggles; ESLint added to CI. 77 tests.

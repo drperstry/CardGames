@@ -4,6 +4,7 @@ import { useLang } from '../i18n';
 import { leaveTable, startHostedGame, useTable } from '../net/tableStore';
 import { TABLE_VIEWS } from '../ui/tables';
 import { useCountdown } from '../ui/table/shared';
+import { QuickChat } from '../ui/table/QuickChat';
 import { colors, radius } from '../ui/theme';
 
 export default function TableScreen() {
@@ -87,6 +88,7 @@ export default function TableScreen() {
   return (
     <View style={{ flex: 1 }}>
       <GameTable view={snap.view} seats={snap.seats} onAction={(a: unknown) => table.client.act(a)} onLeave={leave} />
+      <QuickChat emotes={snap.emotes} seats={snap.seats} mySeat={snap.seat} onEmote={(id) => table.client.emote(id)} />
       {secondsLeft !== null && snap.status === 'seated' ? (
         <View
           style={[styles.clock, snap.pending.includes(snap.seat ?? -1) && styles.clockMine, secondsLeft <= 5 && styles.clockUrgent]}
