@@ -19,6 +19,7 @@ export interface Settings {
   relayUrl: string;
   /** Seconds per turn on online tables you host (0 = no limit). */
   turnSeconds: number;
+  sound: boolean;
   baloot: BalootHouseRules;
   tarneeb: TarneebHouseRules;
   trix: TrixHouseRules;
@@ -29,6 +30,7 @@ const DEFAULTS: Settings = {
   lang: null,
   relayUrl: DEFAULT_RELAY_URL,
   turnSeconds: 30,
+  sound: true,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
   tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
   trix: { partners: false, allowDoubling: true, restrictHeartLead: true },

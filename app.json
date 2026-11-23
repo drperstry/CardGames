@@ -60,6 +60,14 @@
           "resizeMode": "contain",
           "backgroundColor": "#0B3D2E"
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "experiments": {

@@ -25,7 +25,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] Persisted settings: name, language, relay URL, Baloot house rules (`expo-sqlite/kv-store`, localStorage on web) — 2026-11-23
 - [x] Setup guide (`docs/SETUP.md`) and deployment guide (`docs/DEPLOYMENT.md`) — 2026-11-23
 - [x] EAS build profiles (`eas.json`: development / preview APK / production), `expo-dev-client`, `EXPO_PUBLIC_RELAY_URL` — 2026-11-23
-- [ ] P2 Sound effects (expo-audio): deal, card play, trick collect, Baloot call
+- [x] Sound effects (expo-audio): deal, card, trick sweep, your-turn chime, round end — synthesized in-repo, toggle on home screen; mic/background audio permissions disabled — 2026-11-23 (volume/feel still to be checked on a device)
 
 ### Games
 - [x] **Baloot (Saudi)** engine — 2026-11-23 (see `docs/rules/baloot.md`)
@@ -95,7 +95,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
-- **2026-11-23 — Run 7:** Arabic RTL layout; quick chat & emotes; expo-doctor 20/20 (splash plugin, Jest 30); Estimation and Kout researched but on hold for rules decisions (docs/research/).
+- **2026-11-23 — Run 7:** Arabic RTL layout; quick chat & emotes; sound effects; expo-doctor 20/20 (splash plugin, Jest 30); Estimation and Kout researched but on hold for rules decisions (docs/research/).
 - **2026-11-23 — Run 6 (Trix + turn timer):** Third game, Trix (Kingdoms), with engine, bot, 16 tests, table UI and house rules. Online turn timer with host auto-play. 116 tests total.
 - **2026-11-23 — Run 5 (Tarneeb):** Second game: Tarneeb engine, bot, 21 tests, table UI and lobby with house rules. Refactored to a game registry, generic lobby/table route and shared table components. 98 tests total.
 - **2026-11-23 — Run 4 (setup & deployment):** Setup and deployment guides; EAS profiles; relay made production-ready (health check, rate limits, Docker, Fly.io); auto-reconnect for online players; persisted settings and lobby house-rule toggles; ESLint added to CI. 77 tests.

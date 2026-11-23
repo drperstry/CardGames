@@ -5,12 +5,14 @@ import { leaveTable, startHostedGame, useTable } from '../net/tableStore';
 import { TABLE_VIEWS } from '../ui/tables';
 import { useCountdown } from '../ui/table/shared';
 import { QuickChat } from '../ui/table/QuickChat';
+import { useTableSounds } from '../ui/sound';
 import { colors, radius } from '../ui/theme';
 
 export default function TableScreen() {
   const { t } = useLang();
   const { table, snap } = useTable();
   const secondsLeft = useCountdown(snap?.turnEndsAt ?? null);
+  useTableSounds(snap?.view ?? null, snap?.seat ?? null);
 
   const leave = () => {
     leaveTable();
