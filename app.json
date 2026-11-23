@@ -8,11 +8,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0B3D2E",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0B3D2E"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.majlis.cards",
@@ -56,7 +51,16 @@
       "expo-router",
       "expo-localization",
       "expo-font",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B3D2E"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
