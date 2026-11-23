@@ -2,6 +2,8 @@
 
 Cross-platform (iOS + Android) multiplayer card games — Baloot first, then Tarneeb, Trix, Hand, Estimation, Kout and more — playable with bots, over local WiFi, Bluetooth, or the internet.
 
+**Guides:** [Setup (development)](docs/SETUP.md) · [Deployment (relay + app stores)](docs/DEPLOYMENT.md) · [Baloot rules](docs/rules/baloot.md) · [Progress & to-do](PROGRESS.md)
+
 ## Stack
 - **Expo SDK 58 / React Native 0.88 / TypeScript**, Expo Router (`src/app`), Reanimated for animation.
 - Native networking modules (TCP, mDNS, Bluetooth) need a **development build** (`npx expo run:ios|android` or `eas build --profile development`); Expo Go only runs bot/online play.
@@ -31,5 +33,6 @@ npm install          # .npmrc sets legacy-peer-deps
 npm start            # Expo dev server
 npm test             # Jest (engine + protocol tests)
 npm run typecheck
+npm run lint         # ESLint (eslint-config-expo)
 npm run server       # internet relay on :8787
 ```

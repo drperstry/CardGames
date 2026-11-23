@@ -1,4 +1,4 @@
-import { suitOf, type Card } from '../../../engine/cards';
+import { suitOf } from '../../../engine/cards';
 import { IllegalActionError } from '../../../engine/types';
 import { balootBot } from '../bot';
 import { balootEngine as E, type BalootAction, type BalootState } from '../engine';

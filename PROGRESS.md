@@ -4,7 +4,7 @@ This file is the single source of truth for what is done and what comes next.
 Every development run (manual or scheduled every 3 hours) must:
 1. Read this file and `README.md` first (and `docs/rules/<game>.md` for the game you touch).
 2. Pick the highest-priority unchecked items, finish them completely with tests.
-3. Run `npm run typecheck && npm test` — all green. (Add `npm run lint` once ESLint is configured.)
+3. Run `npm run typecheck && npm run lint && npm test` — all green.
 4. If you touched UI, bundle it: `npx expo export --platform android` (and optionally web + Playwright screenshots to eyeball the result).
 5. Update this file: tick items with the date, add a changelog entry, re-prioritize, list known issues.
 6. Commit and push to `claude/card-games-multiplayer-ployuo` only.
@@ -21,8 +21,10 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] Jest (plain Node, babel-preset-expo) for engine + networking — 2026-11-23
 - [x] GitHub Actions CI: typecheck + tests — 2026-11-23
 - [x] Web target (react-native-web) for quick visual checks — 2026-11-23
-- [ ] P1 ESLint (`npx expo lint`) + add to CI and run checklist
-- [ ] P1 Persist profile/settings (name, language, relay URL, house rules) — AsyncStorage/SecureStore
+- [x] ESLint 9 flat config (`eslint-config-expo`) in CI and the run checklist — 2026-11-23
+- [x] Persisted settings: name, language, relay URL, Baloot house rules (`expo-sqlite/kv-store`, localStorage on web) — 2026-11-23
+- [x] Setup guide (`docs/SETUP.md`) and deployment guide (`docs/DEPLOYMENT.md`) — 2026-11-23
+- [x] EAS build profiles (`eas.json`: development / preview APK / production), `expo-dev-client`, `EXPO_PUBLIC_RELAY_URL` — 2026-11-23
 - [ ] P2 Sound effects (expo-audio): deal, card play, trick collect, Baloot call
 
 ### Games
@@ -34,7 +36,8 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [x] Projects Sira/50/100/400 + comparison; Baloot incl. swallow rule
   - [x] Scoring: pagat rounding & tie-breaks, Khasara, Kaboot, ×multipliers, 152, Qahwa win
   - [x] Real-table cheating & catching (any card playable, secret violation log, accuse naming who / which card / which cheat type during play or on the summary, exact match = catch = catching team takes the round, false accusation = accused team takes it; bots catch only on visible proof) — 2026-11-23
-  - [ ] P1 House-rule toggles in UI (incl. cheating mode on/off) (first lead: dealer-right vs buyer; Ashkal in round 2 (Riyadh); Kawesh redeal; 3rd round on Ace)
+  - [x] House-rule toggles in the lobby: real-table mode, doubling, buyer leads first — 2026-11-23
+  - [ ] P2 More house rules: Ashkal in round 2 (Riyadh), Kawesh redeal, 3rd bidding round on an Ace (first lead: dealer-right vs buyer; Ashkal in round 2 (Riyadh); Kawesh redeal; 3rd round on Ace)
   - [ ] P1 Explicit "Ekka" call + "Sawa" (claim remaining tricks) as in real play
   - [ ] P2 Let the declaring player choose which projects to declare (currently best combination auto-picked)
   - [ ] P2 Timeline of the round (who bid what) + full match score sheet ("النشرة") screen
@@ -49,9 +52,10 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] Internet relay server (`server/relay.js`, room codes, heartbeat) + client/host transports, integration-tested — 2026-11-23
 - [ ] **P0 Local WiFi hosting**: phone runs a TCP/WebSocket server (react-native-tcp-socket) and advertises `_majliscards._tcp` via mDNS (react-native-zeroconf); clients discover & join. Needs dev build + config plugin. Reuse `HostSession.attach()` with a socket-backed `Connection`.
 - [ ] **P0 Bluetooth**: Android Nearby Connections / iOS Multipeer Connectivity via an Expo native module (or BLE GATT with react-native-ble-plx + peripheral lib). Message framing + MTU chunking.
-- [ ] P1 Auto-reconnect in `TableClient` (retry with backoff, resend hello with token)
+- [x] Auto-reconnect in `TableClient` (backoff, reclaims seat by token, "Reconnecting…" banner with retry) — 2026-11-23
+- [x] Relay hardening: `/healthz`, per-connection rate limits, room cap, graceful shutdown; Dockerfile + fly.toml — 2026-11-23
 - [ ] P1 Seat picking / team selection in host lobby; kick; host migration on host disconnect
-- [ ] P1 Deploy relay (Fly.io/Render) + `wss://` default URL; rate limiting
+- [ ] P1 Actually deploy the relay and put its `wss://` URL in `eas.json` (needs the owner's hosting account)
 - [ ] P2 Mixed tables (LAN/BT peers + relay peers on one host), spectators
 - [ ] P2 Chat & emotes UI (protocol already supports `chat`/`emote`)
 
@@ -74,11 +78,13 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 ---
 
 ## Known issues
+- App identifiers in `app.json` (`com.majlis.cards`) and the relay URL in `eas.json` are placeholders — see docs/DEPLOYMENT.md.
 - Local WiFi/Bluetooth are not implemented yet; the lobby shows a note. Online play needs `npm run server` reachable from phones (default `ws://localhost:8787` only works on simulators/web).
 - The Hokum bidder's own bid bubble is not shown near their hand (only opponents' bubbles).
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-23 — Run 4 (setup & deployment):** Setup and deployment guides; EAS profiles; relay made production-ready (health check, rate limits, Docker, Fly.io); auto-reconnect for online players; persisted settings and lobby house-rule toggles; ESLint added to CI. 77 tests.
 - **2026-11-23 — Run 3 (user request: exact cheat claims):** Accusations now name the exact offence: who → which of their cards (trick #) → what they did (didn't follow suit / didn't trump / didn't over-trump / led trump in a locked double). The engine classifies every illegal play; only an exact match of play and type counts as a catch. Only plausible options are offered. Bots name the exact play and only accuse with proof. Three-step catch picker in the UI; summary shows the claim. 75 tests.
 - **2026-11-23 — Run 2 (user request: cheating & catching):** Baloot "real-table mode" (default on). Engine records illegal plays secretly; `accuse` action for any player against an opponent during play or in the round-summary review window; penalty scoring for correct/false accusations incl. multipliers, projects and Baloot; match end deferred until after review. Bots stay honest and catch provable revokes / failures to trump via new `HostSession` bot interrupts. UI: red-bordered warning on rule-breaking cards, 🚨 Catch button with opponent picker, cheat banner with revealed cards. 12 new tests (73 total).
 - **2026-11-23 — Run 1 (bootstrap):** Expo app scaffold with iOS/Android network & Bluetooth permissions. Full Saudi Baloot engine researched from pagat + Jawaker (bidding with overcalls/Ashkal, doubling to Qahwa, Hokum obligations incl. Ekka rule, projects & Baloot, exact rounding/tie-break scoring, Kaboot) with 56 rule tests and 12 full bot-vs-bot matches checked for invariants. Host-authoritative session, protocol, internet relay with integration test. Polished table UI with Arabic/English, verified via Android bundle + web screenshots; fixed timers being cancelled by state updates. CI added. Scheduled task runs every 3 hours.

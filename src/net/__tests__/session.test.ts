@@ -100,6 +100,73 @@ describe('HostSession', () => {
   });
 });
 
+describe('TableClient reconnection', () => {
+  it('reconnects after a drop and reclaims the same seat with its token', async () => {
+    const { session } = makeSession();
+    const timers: (() => void)[] = [];
+    let current: { clientEnd: { close(): void } } | null = null;
+    const factory = () => {
+      const [clientEnd, hostEnd] = createLoopbackPair<ClientMsg, HostMsg>();
+      session.attach(hostEnd);
+      current = { clientEnd };
+      return clientEnd;
+    };
+    const client = new TableClient<BalootView, BalootAction>(factory, 'Ali', {
+      setTimeout: (fn) => timers.push(fn),
+      clearTimeout: () => {},
+    });
+    connect(session, 'Other');
+    await settle();
+    expect(client.snapshot.seat).toBe(0);
+    session.start();
+    await settle();
+
+    current!.clientEnd.close(); // network drop
+    await settle();
+    expect(client.snapshot.status).toBe('reconnecting');
+    expect(client.snapshot.attempts).toBe(1);
+    timers.shift()!();
+    await settle();
+    expect(client.snapshot.status).toBe('seated');
+    expect(client.snapshot.seat).toBe(0);
+    expect(client.snapshot.attempts).toBe(0);
+    expect(client.snapshot.view?.hand).toEqual(session.getState().hands[0]);
+  });
+
+  it('gives up after the backoff schedule and does not retry after leave()', async () => {
+    const { session } = makeSession();
+    const timers: (() => void)[] = [];
+    let opened = 0;
+    const factory = () => {
+      opened++;
+      const [clientEnd, hostEnd] = createLoopbackPair<ClientMsg, HostMsg>();
+      if (opened === 1) session.attach(hostEnd);
+      else queueMicrotask(() => clientEnd.close()); // host unreachable
+      return clientEnd;
+    };
+    const client = new TableClient<BalootView, BalootAction>(factory, 'Ali', {
+      backoffMs: [10, 20],
+      setTimeout: (fn) => timers.push(fn),
+      clearTimeout: () => {},
+    });
+    await settle();
+    // Simulate the first link dropping.
+    (client as unknown as { conn: { close(): void } }).conn.close();
+    await settle();
+    while (timers.length) {
+      timers.shift()!();
+      await settle();
+    }
+    expect(opened).toBe(3);
+    expect(client.snapshot.status).toBe('closed');
+
+    const again = new TableClient<BalootView, BalootAction>(factory, 'B', { setTimeout: (fn) => timers.push(fn), clearTimeout: () => {} });
+    again.leave();
+    await settle();
+    expect(timers).toHaveLength(0);
+  });
+});
+
 describe('bot interrupts', () => {
   it('a bot can act out of turn (e.g. catch a cheat) through the session', async () => {
     const scheduler = manualScheduler();

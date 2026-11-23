@@ -1,0 +1,16 @@
+{
+  "name": "majlis-cards-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WebSocket relay that pairs Majlis Cards hosts with remote players by room code. Holds no game logic.",
+  "main": "relay.js",
+  "scripts": {
+    "start": "node relay.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

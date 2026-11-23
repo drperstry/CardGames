@@ -71,7 +71,22 @@ export default function TableScreen() {
     );
   }
 
-  return <BalootTable view={snap.view} seats={snap.seats} onAction={(a) => table.client.act(a)} onLeave={leave} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <BalootTable view={snap.view} seats={snap.seats} onAction={(a) => table.client.act(a)} onLeave={leave} />
+      {snap.status === 'reconnecting' ? (
+        <View style={styles.reconnecting} pointerEvents="box-none">
+          <ActivityIndicator color={colors.ink} />
+          <Text style={styles.reconnectingText}>
+            {t('reconnecting')} ({snap.attempts})
+          </Text>
+          <Pressable onPress={() => table.client.reconnectNow()} accessibilityRole="button">
+            <Text style={styles.reconnectNow}>{t('retryNow')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 function Center({ children }: { children: React.ReactNode }) {
@@ -95,4 +110,7 @@ const styles = StyleSheet.create({
   btn: { backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 32, minWidth: 220, alignItems: 'center' },
   btnSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.panelBorder },
   btnText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
+  reconnecting: { position: 'absolute', top: 60, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
+  reconnectingText: { color: colors.ink, fontWeight: '800' },
+  reconnectNow: { color: colors.ink, textDecorationLine: 'underline', fontWeight: '700' },
 });

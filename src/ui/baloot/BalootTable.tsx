@@ -308,12 +308,13 @@ function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTu
 
 function MyHand({ view, myTurn, onAction }: { view: BalootView; myTurn: boolean; onAction: (a: BalootAction) => void }) {
   const { width } = useWindowDimensions();
-  const [selected, setSelected] = useState<Card | null>(null);
+  const [picked, setSelected] = useState<Card | null>(null);
   const playable = useMemo(
     () => new Set(view.legal.flatMap((a) => (a.type === 'play' ? [a.card] : []))),
     [view.legal],
   );
-  useEffect(() => setSelected(null), [view.hand.length, view.phase]);
+  // A selection only stays valid while the card is still in hand during play.
+  const selected = picked && view.phase === 'playing' && view.hand.includes(picked) ? picked : null;
 
   const hand = useMemo(() => sortHand(view.hand, view.contract?.trump ?? null), [view.hand, view.contract?.trump]);
   const n = Math.max(hand.length, 1);

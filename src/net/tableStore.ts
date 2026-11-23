@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { balootBot, balootBotDelay, balootBotInterrupt } from '../games/baloot/bot';
 import { balootEngine, type BalootAction, type BalootView } from '../games/baloot/engine';
 import { randomSeed } from '../engine/rng';
+import { DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
 import { HostSession } from './hostSession';
 import { createLoopbackPair } from './loopback';
 import type { ClientMsg, HostMsg } from './protocol';
@@ -29,15 +30,11 @@ const bump = () => {
   subs.forEach((f) => f());
 };
 
-export const DEFAULT_RELAY_URL = 'ws://localhost:8787';
-let relayUrl = DEFAULT_RELAY_URL;
-export const getRelayUrl = () => relayUrl;
-export const setRelayUrl = (u: string) => {
-  relayUrl = u.trim() || DEFAULT_RELAY_URL;
-};
+export const getRelayUrl = () => getSettings().relayUrl;
+export const setRelayUrl = (u: string) => updateSettings({ relayUrl: u.trim() || DEFAULT_RELAY_URL });
 
 function newHostSession() {
-  return new HostSession(balootEngine, { targetScore: 152 }, randomSeed(), {
+  return new HostSession(balootEngine, { ...getSettings().baloot }, randomSeed(), {
     seatCount: 4,
     bot: balootBot,
     botDelayMs: balootBotDelay,
@@ -76,7 +73,7 @@ export async function hostOnlineTable(name: string): Promise<string> {
   leaveTable();
   const session = newHostSession();
   const client = attachLocalPlayer(session, name);
-  const relay = hostOnRelay(relayUrl, (conn) => session.attach(conn));
+  const relay = hostOnRelay(getRelayUrl(), (conn) => session.attach(conn));
   active = { kind: 'host', client, session, relay, started: false };
   bump();
   try {
@@ -101,7 +98,9 @@ export function startHostedGame() {
 
 export function joinOnlineTable(name: string, code: string) {
   leaveTable();
-  const client = new TableClient<BalootView, BalootAction>(joinOnRelay(relayUrl, code), name);
+  const url = getRelayUrl();
+  // A factory (not a single socket) so the client can reconnect and reclaim its seat after a drop.
+  const client = new TableClient<BalootView, BalootAction>(() => joinOnRelay(url, code), name);
   client.subscribe(bump);
   active = { kind: 'join', client, roomCode: code.toUpperCase(), started: true };
   bump();

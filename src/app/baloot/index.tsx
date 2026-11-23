@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '../../i18n';
 import { getRelayUrl, hostOnlineTable, joinOnlineTable, setRelayUrl, startBotTable } from '../../net/tableStore';
 import { getPlayerName } from '../../ui/profile';
+import { updateSettings, useSettings, type BalootHouseRules } from '../../settings';
 import { colors, radius, shadow } from '../../ui/theme';
 
 export default function BalootLobby() {
@@ -83,9 +84,51 @@ export default function BalootLobby() {
         <Text style={styles.noteText}>📶 {t('nearbyNote')}</Text>
       </View>
 
+      <HouseRules />
+
       <Text style={styles.label}>{t('relayServer')}</Text>
       <TextInput value={relay} onChangeText={setRelay} autoCapitalize="none" autoCorrect={false} style={styles.input} placeholderTextColor={colors.textDim} />
     </ScrollView>
+  );
+}
+
+function HouseRules() {
+  const { t } = useLang();
+  const rules = useSettings().baloot;
+  const set = (p: Partial<BalootHouseRules>) => updateSettings((s) => ({ baloot: { ...s.baloot, ...p } }));
+  return (
+    <>
+      <Text style={styles.section}>{t('houseRules')}</Text>
+      <View style={styles.note}>
+        <Toggle label={t('ruleCheating')} hint={t('ruleCheatingHint')} value={rules.allowCheating} onChange={(v) => set({ allowCheating: v })} />
+        <Toggle label={t('ruleDoubling')} hint={t('ruleDoublingHint')} value={rules.allowDoubling} onChange={(v) => set({ allowDoubling: v })} />
+        <Toggle
+          label={t('ruleBuyerLeads')}
+          hint={t('ruleBuyerLeadsHint')}
+          value={rules.firstLead === 'declarer'}
+          onChange={(v) => set({ firstLead: v ? 'declarer' : 'dealerRight' })}
+        />
+        <Text style={styles.ruleFoot}>{t('rulesApplyHost')}</Text>
+      </View>
+    </>
+  );
+}
+
+function Toggle({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={styles.toggleRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.toggleLabel}>{label}</Text>
+        <Text style={styles.toggleHint}>{hint}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.gold, false: '#33463F' }}
+        thumbColor={colors.cardFace}
+        accessibilityLabel={label}
+      />
+    </View>
   );
 }
 
@@ -120,4 +163,8 @@ const styles = StyleSheet.create({
   note: { backgroundColor: colors.panel, borderRadius: radius.md, padding: 14 },
   noteText: { color: colors.textDim, lineHeight: 20 },
   label: { color: colors.textDim, fontSize: 13, marginTop: 24, marginBottom: 6 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  toggleLabel: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  toggleHint: { color: colors.textDim, fontSize: 12, marginTop: 2 },
+  ruleFoot: { color: colors.textDim, fontSize: 12, marginTop: 6, fontStyle: 'italic' },
 });

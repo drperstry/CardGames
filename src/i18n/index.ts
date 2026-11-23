@@ -1,5 +1,6 @@
 import { getLocales } from 'expo-localization';
 import { useSyncExternalStore } from 'react';
+import { getSettings, updateSettings } from '../settings';
 
 const en = {
   appName: 'Majlis Cards',
@@ -74,6 +75,16 @@ const en = {
   whatCheat: 'What did they do?',
   trick: 'Trick',
   back: 'Back',
+  reconnecting: 'Reconnecting…',
+  retryNow: 'Retry now',
+  houseRules: 'House rules',
+  ruleCheating: 'Real-table mode (cheating allowed)',
+  ruleCheatingHint: 'Any card can be played; opponents must catch you.',
+  ruleDoubling: 'Doubling (Double, Three, Four, Qahwa)',
+  ruleDoublingHint: 'Sun can only be doubled when one team is over 100 and the other under.',
+  ruleBuyerLeads: 'Buyer leads first',
+  ruleBuyerLeadsHint: 'Off: the player right of the dealer leads (traditional).',
+  rulesApplyHost: 'Applies to tables you host.',
   cheatRevoke: "Didn't follow suit (had it)",
   cheatNoTrump: "Didn't trump when they had to",
   cheatNoOvertrump: "Didn't over-trump",
@@ -155,6 +166,16 @@ const ar: Record<StringKey, string> = {
   whatCheat: 'وش الغش؟',
   trick: 'الأكلة',
   back: 'رجوع',
+  reconnecting: 'جاري إعادة الاتصال…',
+  retryNow: 'حاول الآن',
+  houseRules: 'قوانين الجلسة',
+  ruleCheating: 'لعب الطاولة الحقيقي (يسمح بالغش)',
+  ruleCheatingHint: 'تقدر تلعب أي ورقة، وعلى الخصم يكشفك.',
+  ruleDoubling: 'الدبل (دبل، ثري، فور، قهوة)',
+  ruleDoublingHint: 'الصن ما ينضرب دبل إلا إذا فريق فوق ١٠٠ والثاني تحت.',
+  ruleBuyerLeads: 'المشتري يبدأ اللعب',
+  ruleBuyerLeadsHint: 'مطفي: اللي على يمين الموزع يبدأ (الطريقة التقليدية).',
+  rulesApplyHost: 'تنطبق على الطاولات اللي تستضيفها.',
   cheatRevoke: 'ما لعب من اللون وهو عنده',
   cheatNoTrump: 'ما دق حكم وهو مجبور',
   cheatNoOvertrump: 'ما كبّر على الحكم',
@@ -162,11 +183,12 @@ const ar: Record<StringKey, string> = {
 };
 
 export type Lang = 'en' | 'ar';
-let lang: Lang = getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
+let lang: Lang = getSettings().lang ?? (getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en');
 const subs = new Set<() => void>();
 
 export function setLang(l: Lang) {
   lang = l;
+  updateSettings({ lang: l });
   subs.forEach((f) => f());
 }
 

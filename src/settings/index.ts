@@ -1,0 +1,59 @@
+import { useSyncExternalStore } from 'react';
+import type { BalootConfig } from '../games/baloot/engine';
+import { kv } from './storage';
+
+/** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
+export const DEFAULT_RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL || 'ws://localhost:8787';
+
+export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubling' | 'firstLead' | 'targetScore'>;
+
+export interface Settings {
+  name: string;
+  lang: 'en' | 'ar' | null; // null = follow the device
+  relayUrl: string;
+  baloot: BalootHouseRules;
+}
+
+const DEFAULTS: Settings = {
+  name: '',
+  lang: null,
+  relayUrl: DEFAULT_RELAY_URL,
+  baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
+};
+
+const KEY = 'majlis.settings.v1';
+
+function load(): Settings {
+  const raw = kv.get(KEY);
+  if (!raw) return DEFAULTS;
+  try {
+    const parsed = JSON.parse(raw) as Partial<Settings>;
+    return { ...DEFAULTS, ...parsed, baloot: { ...DEFAULTS.baloot, ...(parsed.baloot ?? {}) } };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
+let current: Settings = load();
+const subs = new Set<() => void>();
+
+export function getSettings(): Settings {
+  return current;
+}
+
+export function updateSettings(patch: Partial<Settings> | ((s: Settings) => Partial<Settings>)) {
+  const p = typeof patch === 'function' ? patch(current) : patch;
+  current = { ...current, ...p };
+  kv.set(KEY, JSON.stringify(current));
+  subs.forEach((f) => f());
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(
+    (cb) => {
+      subs.add(cb);
+      return () => subs.delete(cb);
+    },
+    () => current,
+  );
+}

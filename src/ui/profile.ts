@@ -1,24 +1,14 @@
-import { useSyncExternalStore } from 'react';
+import { getSettings, updateSettings, useSettings } from '../settings';
 
-/** Tiny in-memory player profile. TODO(backlog): persist with expo-secure-store / AsyncStorage. */
-let name = '';
-const subs = new Set<() => void>();
-
+/** Player name, persisted with the rest of the settings. */
 export function setPlayerName(n: string) {
-  name = n.slice(0, 24);
-  subs.forEach((f) => f());
+  updateSettings({ name: n.slice(0, 24) });
 }
 
 export function getPlayerName(fallback: string) {
-  return name.trim() || fallback;
+  return getSettings().name.trim() || fallback;
 }
 
 export function usePlayerName() {
-  return useSyncExternalStore(
-    (cb) => {
-      subs.add(cb);
-      return () => subs.delete(cb);
-    },
-    () => name,
-  );
+  return useSettings().name;
 }

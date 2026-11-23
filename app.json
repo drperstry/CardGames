@@ -18,7 +18,9 @@
       "bundleIdentifier": "com.majlis.cards",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "Majlis Cards uses your local network to find and join nearby game tables.",
-        "NSBonjourServices": ["_majliscards._tcp"],
+        "NSBonjourServices": [
+          "_majliscards._tcp"
+        ],
         "NSBluetoothAlwaysUsageDescription": "Majlis Cards uses Bluetooth to play with nearby friends without internet.",
         "NSBluetoothPeripheralUsageDescription": "Majlis Cards uses Bluetooth to host nearby game tables."
       }
@@ -50,7 +52,12 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "expo-localization", "expo-font"],
+    "plugins": [
+      "expo-router",
+      "expo-localization",
+      "expo-font",
+      "expo-sqlite"
+    ],
     "experiments": {
       "typedRoutes": true
     }
