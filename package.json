@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "test": "jest",
-    "server": "node server/relay.mjs"
+    "server": "node server/relay.js"
   },
   "dependencies": {
     "babel-preset-expo": "~58.0.0",

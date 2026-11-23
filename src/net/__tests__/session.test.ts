@@ -1,0 +1,145 @@
+import { balootBot } from '../../games/baloot/bot';
+import { balootEngine, type BalootAction, type BalootView } from '../../games/baloot/engine';
+import { HostSession, type Scheduler } from '../hostSession';
+import { createLoopbackPair } from '../loopback';
+import type { ClientMsg, HostMsg } from '../protocol';
+import { hostOnRelay, joinOnRelay } from '../relayTransport';
+import { TableClient } from '../tableClient';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { createRelayServer } = require('../../../server/relay.js');
+
+const settle = () => new Promise((r) => setImmediate(r));
+
+function manualScheduler() {
+  const q: { fn: () => void; id: number }[] = [];
+  let n = 0;
+  const s: Scheduler & { runAll(): number } = {
+    setTimeout(fn) {
+      q.push({ fn, id: ++n });
+      return n;
+    },
+    clearTimeout(h) {
+      const i = q.findIndex((t) => t.id === h);
+      if (i >= 0) q.splice(i, 1);
+    },
+    runAll() {
+      let ran = 0;
+      while (q.length) {
+        q.shift()!.fn();
+        ran++;
+      }
+      return ran;
+    },
+  };
+  return s;
+}
+
+function makeSession(seed = 5) {
+  const scheduler = manualScheduler();
+  const session = new HostSession(balootEngine, { targetScore: 152 }, seed, { seatCount: 4, bot: balootBot, scheduler });
+  return { session, scheduler };
+}
+
+function connect(session: HostSession<any, any, any, any>, name: string, token?: string) {
+  const [clientEnd, hostEnd] = createLoopbackPair<ClientMsg, HostMsg>();
+  session.attach(hostEnd);
+  return { client: new TableClient<BalootView, BalootAction>(clientEnd, name, { token }), clientEnd };
+}
+
+describe('HostSession', () => {
+  it('seats players, hides other hands, and only accepts legal actions', async () => {
+    const { session } = makeSession();
+    const a = connect(session, 'Ali').client;
+    const b = connect(session, 'Badr').client;
+    await settle();
+    expect(a.snapshot.seat).toBe(0);
+    expect(b.snapshot.seat).toBe(1);
+    session.start();
+    await settle();
+    const va = a.snapshot.view!;
+    expect(va.hand).toHaveLength(5);
+    expect(JSON.stringify(a.snapshot)).not.toContain(JSON.stringify(b.snapshot.view!.hand));
+    expect(a.snapshot.seats.map((s) => s.kind)).toEqual(['human', 'human', 'bot', 'bot']);
+
+    // Out of turn: seat 1 tries to bid while seat 0 is to act.
+    b.act({ type: 'bid', call: 'sun' });
+    await settle();
+    expect(session.getState().bids).toHaveLength(0);
+    a.act({ type: 'bid', call: 'pass' });
+    await settle();
+    expect(session.getState().bids).toHaveLength(1);
+  });
+
+  it('bots finish a full match when all seats are bots', async () => {
+    const { session, scheduler } = makeSession(9);
+    const watcher = connect(session, 'Watcher');
+    await settle();
+    // Free the human seat → it becomes bot-controlled after start because it disconnects.
+    watcher.clientEnd.close();
+    await settle();
+    session.start();
+    let guard = 0;
+    while (!balootEngine.isOver(session.getState()) && guard++ < 20000) {
+      if (scheduler.runAll() === 0) await settle();
+    }
+    expect(balootEngine.isOver(session.getState())).toBe(true);
+  });
+
+  it('a disconnected player reclaims their seat with the token', async () => {
+    const { session } = makeSession();
+    const first = connect(session, 'Ali');
+    await settle();
+    const token = first.client.snapshot.token!;
+    first.clientEnd.close();
+    await settle();
+    connect(session, 'Other'); // takes the next open seat, not Ali's
+    const back = connect(session, 'Ali', token);
+    await settle();
+    expect(back.client.snapshot.seat).toBe(0);
+  });
+});
+
+describe('relay transport (integration)', () => {
+  let relay: { close(): Promise<void> };
+  const port = 18787 + Math.floor(Math.random() * 1000);
+  beforeAll(() => {
+    relay = createRelayServer({ port, host: '127.0.0.1' });
+  });
+  afterAll(async () => {
+    await relay.close();
+  });
+
+  it('host opens a room and a remote client plays through it', async () => {
+    const { session } = makeSession(3);
+    const url = `ws://127.0.0.1:${port}`;
+    const host = hostOnRelay(url, (conn) => session.attach(conn));
+    const code = await host.code;
+    expect(code).toMatch(/^[A-Z2-9]{5}$/);
+    const remote = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'Remote');
+    await waitFor(() => remote.snapshot.status === 'seated');
+    session.start();
+    await waitFor(() => remote.snapshot.view?.phase === 'bidding');
+    expect(remote.snapshot.seat).toBe(0);
+    remote.act({ type: 'bid', call: 'pass' });
+    await waitFor(() => session.getState().bids.length === 1);
+    remote.leave();
+    host.close();
+    session.dispose();
+  });
+
+  it('joining an unknown room closes the connection', async () => {
+    const conn = joinOnRelay(`ws://127.0.0.1:${port}`, 'ZZZZZ');
+    let closed = false;
+    conn.onClose(() => (closed = true));
+    await waitFor(() => closed);
+  });
+});
+
+async function waitFor(pred: () => boolean, ms = 3000) {
+  const start = Date.now();
+  while (!pred()) {
+    if (Date.now() - start > ms) throw new Error('timeout');
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
