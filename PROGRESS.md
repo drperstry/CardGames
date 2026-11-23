@@ -45,8 +45,10 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [ ] P1 No-trump contracts; Egyptian variant (suit bids + double); one-bid Lebanese auction
   - [ ] P2 Real-table cheating mode (revokes) shared with Baloot
   - [ ] P2 Smarter bot: card counting, partner-aware bidding
-- [ ] **P0 Trix (Kingdoms)** — next game to add: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
-- [ ] P2 Hand / Hand Saudi (Rummy family), Estimation, Kout Bo 6, 400 (Lebanon)
+- [x] **Trix (Kingdoms)** — 2026-11-23 (see `docs/rules/trix.md`): 7♥ owner starts, 4 kingdoms × 5 contracts, King of Hearts / Queens / Diamonds / Collections / Trix layout, exposing (doubling) with exact pagat scoring, early deal end, partners variant, heart-lead restriction, bot, table UI with layout view. 16 tests incl. zero-sum 20-deal games.
+  - [ ] P2 Trix Complex variant; throw-in on four 2s; forced penalty discard variant
+- [ ] **P0 Estimation** — next game to add: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
+- [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6, 400 (Lebanon)
 - [ ] P3 Basra, Spades, Hearts, Konkan, Solitaire
 
 ### Platform
@@ -72,7 +74,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] English + Arabic strings, language toggle — 2026-11-23
 - [ ] P1 Full RTL layout when Arabic is active (I18nManager + mirrored seats)
 - [ ] P1 Card play animation from hand to table and trick collection sweep toward winner (Reanimated shared transitions)
-- [ ] P1 Turn timer ring on the active seat; auto-play on timeout (online)
+- [x] Online turn timer: host auto-plays the bot move on timeout; countdown pill (setting off/20/30/45/60s) — 2026-11-23
 - [ ] P1 Landscape / tablet layout
 - [ ] P2 Card back & table themes, large-card accessibility mode, reduced-motion support
 - [ ] P2 Custom fonts (e.g. an Arabic display font) and app icon/splash art
@@ -91,6 +93,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-23 — Run 6 (Trix + turn timer):** Third game, Trix (Kingdoms), with engine, bot, 16 tests, table UI and house rules. Online turn timer with host auto-play. 116 tests total.
 - **2026-11-23 — Run 5 (Tarneeb):** Second game: Tarneeb engine, bot, 21 tests, table UI and lobby with house rules. Refactored to a game registry, generic lobby/table route and shared table components. 98 tests total.
 - **2026-11-23 — Run 4 (setup & deployment):** Setup and deployment guides; EAS profiles; relay made production-ready (health check, rate limits, Docker, Fly.io); auto-reconnect for online players; persisted settings and lobby house-rule toggles; ESLint added to CI. 77 tests.
 - **2026-11-23 — Run 3 (user request: exact cheat claims):** Accusations now name the exact offence: who → which of their cards (trick #) → what they did (didn't follow suit / didn't trump / didn't over-trump / led trump in a locked double). The engine classifies every illegal play; only an exact match of play and type counts as a catch. Only plausible options are offered. Bots name the exact play and only accuse with proof. Three-step catch picker in the UI; summary shows the claim. 75 tests.

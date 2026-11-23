@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { SeatInfo } from '../net/protocol';
 import { BalootTable } from './baloot/BalootTable';
 import { TarneebTable } from './tarneeb/TarneebTable';
+import { TrixTable } from './trix/TrixTable';
 
 /** Props every game's table view receives. */
 export interface TableViewProps {
@@ -15,4 +16,5 @@ export interface TableViewProps {
 export const TABLE_VIEWS: Record<string, ComponentType<TableViewProps>> = {
   baloot: BalootTable,
   tarneeb: TarneebTable,
+  trix: TrixTable,
 };

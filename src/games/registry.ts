@@ -4,6 +4,8 @@ import { balootBot, balootBotDelay, balootBotInterrupt } from './baloot/bot';
 import { balootEngine } from './baloot/engine';
 import { tarneebBot, tarneebBotDelay } from './tarneeb/bot';
 import { tarneebEngine } from './tarneeb/engine';
+import { trixBot, trixBotDelay } from './trix/bot';
+import { trixEngine } from './trix/engine';
 
 /** Everything the host needs to run a game. UI lives separately in src/ui/tables.tsx. */
 export interface GameDef {
@@ -34,6 +36,14 @@ export const GAME_DEFS: Record<string, GameDef> = {
     bot: tarneebBot,
     botDelayMs: tarneebBotDelay,
     config: () => ({ ...getSettings().tarneeb }),
+  },
+  trix: {
+    id: 'trix',
+    seatCount: 4,
+    engine: trixEngine,
+    bot: trixBot,
+    botDelayMs: trixBotDelay,
+    config: () => ({ ...getSettings().trix }),
   },
 };
 

@@ -10,7 +10,7 @@ import { colors, radius, shadow } from '../ui/theme';
 const GAMES = [
   { id: 'baloot', en: 'Baloot', ar: 'بلوت', players: '4', ready: true },
   { id: 'tarneeb', en: 'Tarneeb', ar: 'طرنيب', players: '4', ready: true },
-  { id: 'trix', en: 'Trix', ar: 'تركس', players: '4', ready: false },
+  { id: 'trix', en: 'Trix', ar: 'تركس', players: '4', ready: true },
   { id: 'hand', en: 'Hand', ar: 'هاند', players: '2–6', ready: false },
   { id: 'estimation', en: 'Estimation', ar: 'استميشن', players: '4', ready: false },
   { id: 'kout', en: 'Kout', ar: 'كوت بو ستة', players: '4/6', ready: false },
