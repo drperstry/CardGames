@@ -97,7 +97,7 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
           ) : view.contract === 'trix' ? (
             <LayoutView layout={view.layout} cardWidth={Math.min(40, width * 0.1)} />
           ) : (
-            <TrickArea plays={trick} rel={rel} cardWidth={Math.min(62, width * 0.15)} />
+            <TrickArea plays={trick} rel={rel} cardWidth={Math.min(62, width * 0.15)} winner={view.phase === 'playing' && view.trick.length === 0 ? (view.lastTrick?.winner ?? null) : null} />
           )}
         </View>
         {exposedBy(me) ? (
@@ -226,6 +226,7 @@ function Hand({ view, myTurn, onAction }: { view: TrixView; myTurn: boolean; onA
             <PlayingCard
               key={c}
               card={c}
+              dealDelay={i * 45}
               width={cardW}
               selected={selected === c}
               disabled={myTurn && view.phase === 'playing' && !canPlay}

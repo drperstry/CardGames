@@ -93,7 +93,7 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
               <Text style={styles.biddingHigh}>{view.high ? `${view.high.bid} · ${seats[view.high.seat]?.name ?? ''}` : '—'}</Text>
             </Animated.View>
           ) : (
-            <TrickArea plays={trick} rel={rel} cardWidth={Math.min(64, width * 0.15)} />
+            <TrickArea plays={trick} rel={rel} cardWidth={Math.min(64, width * 0.15)} winner={view.phase === 'playing' && view.trick.length === 0 ? (view.lastTrick?.winner ?? null) : null} />
           )}
         </View>
       </FeltTable>
@@ -174,6 +174,7 @@ function Hand({ view, myTurn, onAction }: { view: TarneebView; myTurn: boolean; 
             <PlayingCard
               key={c}
               card={c}
+              dealDelay={i * 45}
               width={cardW}
               selected={selected === c}
               disabled={myTurn && view.phase === 'playing' && !canPlay}

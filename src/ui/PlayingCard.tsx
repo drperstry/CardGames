@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, { FadeInUp, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { isRed, RANK_LABEL, rankOf, SUIT_SYMBOL, suitOf, type Card, type Rank, type Suit } from '../engine/cards';
 import { getLang } from '../i18n';
 import { Text } from './Text';
@@ -17,6 +17,8 @@ export interface PlayingCardProps {
   onPress?: () => void;
   style?: ViewStyle;
   accessibilityLabel?: string;
+  /** Animate the card being dealt in (ms delay), once, when it first appears. */
+  dealDelay?: number;
 }
 
 const SUIT_NAME_EN: Record<Suit, string> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
@@ -37,7 +39,8 @@ export function cardName(card: Card): string {
 
 const COURT = new Set<Rank>(['J', 'Q', 'K']);
 
-function PlayingCardBase({ card, width = 64, selected, disabled, warn, onPress, style, accessibilityLabel }: PlayingCardProps) {
+function PlayingCardBase({ card, width = 64, selected, disabled, warn, onPress, style, accessibilityLabel, dealDelay }: PlayingCardProps) {
+  const entering = dealDelay !== undefined ? FadeInUp.delay(dealDelay).springify().damping(15).stiffness(160) : undefined;
   const height = width * 1.42;
   const r = width * 0.11;
   const lift = useAnimatedStyle(() => ({
@@ -62,13 +65,13 @@ function PlayingCardBase({ card, width = 64, selected, disabled, warn, onPress, 
   const label = accessibilityLabel ?? (card ? cardName(card) : getLang() === 'ar' ? 'ورقة' : 'Card');
   if (!onPress) {
     return (
-      <Animated.View style={[lift, style]} accessible accessibilityLabel={label}>
+      <Animated.View entering={entering} style={[lift, style]} accessible accessibilityLabel={label}>
         {body}
       </Animated.View>
     );
   }
   return (
-    <Animated.View style={[lift, style]}>
+    <Animated.View entering={entering} style={[lift, style]}>
       <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, selected }} hitSlop={4}>
         {body}
       </Pressable>

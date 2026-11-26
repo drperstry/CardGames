@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
-import Animated, { SlideInDown, SlideInLeft, SlideInRight, SlideInUp, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, SlideInDown, SlideInLeft, SlideInRight, SlideInUp, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
 import type { Card } from '../../engine/cards';
 import { t } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
@@ -199,7 +199,7 @@ const ENTER_FROM: Record<Pos, ComponentProps<typeof Animated.View>['entering']> 
   right: SlideInRight.springify().damping(16).stiffness(170),
 };
 
-export function TrickArea({ plays, rel, cardWidth }: { plays: Play[]; rel: (s: number) => Pos; cardWidth: number }) {
+export function TrickArea({ plays, rel, cardWidth, winner = null }: { plays: Play[]; rel: (s: number) => Pos; cardWidth: number; winner?: number | null }) {
   // Each card lands in front of the player who played it, slightly tilted like a real table.
   const offsets: Record<Pos, { x: number; y: number; r: string }> = {
     bottom: { x: 0, y: cardWidth * 0.62, r: '-3deg' },
@@ -207,8 +207,22 @@ export function TrickArea({ plays, rel, cardWidth }: { plays: Play[]; rel: (s: n
     left: { x: -cardWidth * 0.95, y: 0, r: '-8deg' },
     right: { x: cardWidth * 0.95, y: 0, r: '7deg' },
   };
+  // A finished trick is gathered and slides to the winner after a short look.
+  const sweep = useSharedValue(0);
+  const sweepKey = winner !== null && plays.length ? `${winner}:${plays.map((p) => p.card).join()}` : null;
+  useEffect(() => {
+    sweep.value = 0;
+    if (sweepKey) sweep.value = withDelay(650, withTiming(1, { duration: 380, easing: Easing.in(Easing.cubic) }));
+  }, [sweepKey, sweep]);
+  const dir = winner !== null ? rel(winner) : 'bottom';
+  const dist = cardWidth * 2.6;
+  const target = { bottom: { x: 0, y: dist }, top: { x: 0, y: -dist }, left: { x: -dist, y: 0 }, right: { x: dist, y: 0 } }[dir];
+  const gather = useAnimatedStyle(() => ({
+    opacity: 1 - sweep.value * 0.9,
+    transform: [{ translateX: target.x * sweep.value }, { translateY: target.y * sweep.value }, { scale: 1 - sweep.value * 0.45 }],
+  }));
   return (
-    <View style={{ width: cardWidth * 3.4, height: cardWidth * 3.8, alignItems: 'center', justifyContent: 'center' }}>
+    <Animated.View style={[{ width: cardWidth * 3.4, height: cardWidth * 3.8, alignItems: 'center', justifyContent: 'center' }, gather]}>
       {plays.map((p) => {
         const o = offsets[rel(p.seat)];
         return (
@@ -221,7 +235,7 @@ export function TrickArea({ plays, rel, cardWidth }: { plays: Play[]; rel: (s: n
           </Animated.View>
         );
       })}
-    </View>
+    </Animated.View>
   );
 }
 

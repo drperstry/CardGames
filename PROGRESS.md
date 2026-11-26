@@ -85,7 +85,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 
 - [x] **Visual overhaul** — 2026-11-23: Cairo font (Arabic + Latin) via a weight-aware `Text`; gradient backdrop with suit watermark; springy `GameButton`s; gradient avatars with pulsing turn ring (bots 🤖); wooden-rim felt table; redesigned cards (court-card frames, ace ring, patterned back, selection glow); cards fly in from the player's side; colourful game tiles with floating card hero; lobby headers per game; confetti on wins
 - [x] Arabic completeness — 2026-11-23: every UI string translated (incl. "Online", settings, waiting room), bot names localized with Arabic-Indic digits, Gulf card names for screen readers (إكة، شايب، بنت، ولد · سبيت، هاص، ديمن، شيريا)
-- [ ] P1 Card dealing animation at round start; trick sweep toward the winner
+- [x] Card dealing animation (cards rise into the hand one by one) and finished tricks sweep toward the winner — 2026-11-26 (sweep timing to be checked on a device)
 - [ ] P2 Landscape/tablet layout; reduced-motion setting
 
 ### AI
@@ -102,6 +102,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-26 — Run 10:** Deal-in animation for hands, trick sweep toward the winner. Scheduled task instructions refreshed (rules-conflict policy, visual checks, native-module caution).
 - **2026-11-26 — Run 9 (timer & match settings):** Turn timer for all tables with seat bars, your-turn clock and timeout notice; pre-game match settings sheet (timer, bot speed, rules, Trix match length); in-game ⚙️ rules view for everyone. 120 tests.
 - **2026-11-23 — Run 8 (look & feel + Arabic):** Full visual redesign (fonts, gradients, cards, avatars, table, buttons, animations, confetti) and Arabic translation completed across every screen.
 - **2026-11-23 — Run 7:** Arabic RTL layout; quick chat & emotes; sound effects; expo-doctor 20/20 (splash plugin, Jest 30); Estimation and Kout researched but on hold for rules decisions (docs/research/).

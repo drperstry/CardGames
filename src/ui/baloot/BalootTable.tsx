@@ -72,7 +72,7 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
               </Text>
             </Animated.View>
           ) : (
-            <TrickArea plays={displayedTrick} rel={rel} cardWidth={Math.min(68, width * 0.16)} />
+            <TrickArea plays={displayedTrick} rel={rel} cardWidth={Math.min(68, width * 0.16)} winner={view.phase === 'playing' && view.trick.length === 0 ? (view.lastTrick?.winner ?? null) : null} />
           )}
         </View>
 
@@ -219,6 +219,7 @@ function MyHand({ view, myTurn, onAction }: { view: BalootView; myTurn: boolean;
             <PlayingCard
               key={c}
               card={c}
+              dealDelay={i * 45}
               width={cardW}
               selected={selected === c}
               disabled={myTurn && view.phase === 'playing' && !canPlay}
