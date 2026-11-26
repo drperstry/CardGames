@@ -77,6 +77,8 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] RTL layout when Arabic is active (root `direction`, no restart); seats stay physical, hand fans stay left-to-right — 2026-11-23
 - [ ] P1 Card play animation from hand to table and trick collection sweep toward winner (Reanimated shared transitions)
 - [x] Online turn timer: host auto-plays the bot move on timeout; countdown pill (setting off/20/30/45/60s) — 2026-11-23
+- [x] **Turn timer on every table** (bots too) — 2026-11-26: off/10/15/20/30/45/60 s; shrinking bar under the active seat; big clock above your hand (red + "Hurry!" + haptic in the last 5 s); host announces auto-played moves ("time's up" notice)
+- [x] **Match settings sheet** before every bot/hosted game — 2026-11-26: turn timer, bot speed (fast/normal/slow), and the game's rules (Baloot house rules, Tarneeb target & variants, Trix match length 1–4 kingdoms + variants); ⚙️ at the table shows the host's settings to all players (sent in `welcome`)
 - [ ] P1 Landscape / tablet layout
 - [ ] P2 Card back & table themes, large-card accessibility mode, reduced-motion support
 - [ ] P2 Custom fonts (e.g. an Arabic display font) and app icon/splash art
@@ -100,6 +102,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-26 — Run 9 (timer & match settings):** Turn timer for all tables with seat bars, your-turn clock and timeout notice; pre-game match settings sheet (timer, bot speed, rules, Trix match length); in-game ⚙️ rules view for everyone. 120 tests.
 - **2026-11-23 — Run 8 (look & feel + Arabic):** Full visual redesign (fonts, gradients, cards, avatars, table, buttons, animations, confetti) and Arabic translation completed across every screen.
 - **2026-11-23 — Run 7:** Arabic RTL layout; quick chat & emotes; sound effects; expo-doctor 20/20 (splash plugin, Jest 30); Estimation and Kout researched but on hold for rules decisions (docs/research/).
 - **2026-11-23 — Run 6 (Trix + turn timer):** Third game, Trix (Kingdoms), with engine, bot, 16 tests, table UI and house rules. Online turn timer with host auto-play. 116 tests total.

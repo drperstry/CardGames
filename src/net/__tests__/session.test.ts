@@ -127,6 +127,44 @@ describe('turn timer', () => {
     expect(scheduler.runNext()).toBe(true); // only the turn timer is pending → host plays for seat 0
     await settle();
     expect(session.getState().bids[0]?.seat).toBe(0);
+    expect(me.client.snapshot.timedOutAt).not.toBeNull(); // the player is told a move was made for them
+  });
+
+  it('sends the full turn length and the match rules to players', async () => {
+    const scheduler = manualScheduler();
+    const session = new HostSession(balootEngine, { firstDealer: 3 }, 5, {
+      seatCount: 4,
+      bot: balootBot,
+      scheduler,
+      turnTimeoutMs: 20_000,
+      rules: { turnSeconds: 20, allowCheating: true },
+    });
+    const me = connect(session, 'Me');
+    await settle();
+    expect(me.client.snapshot.rules).toEqual({ turnSeconds: 20, allowCheating: true });
+    session.start();
+    await settle();
+    expect(me.client.snapshot.turnTotalMs).toBe(20_000);
+  });
+
+  it('bot speed scales bot think time', async () => {
+    const delays: number[] = [];
+    const scheduler: Scheduler = {
+      setTimeout: (_fn, ms) => {
+        delays.push(ms);
+        return delays.length;
+      },
+      clearTimeout: () => {},
+    };
+    const session = new HostSession(balootEngine, { firstDealer: 0 }, 5, {
+      seatCount: 4,
+      bot: balootBot,
+      scheduler,
+      botDelayMs: () => 1000,
+      botSpeed: 0.5,
+    });
+    session.start(); // all bots; seat 1 opens the bidding
+    expect(delays[0]).toBe(500);
   });
 
   it('no timer when it is a bot’s turn or the option is off', async () => {

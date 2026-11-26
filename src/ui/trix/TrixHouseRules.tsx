@@ -2,6 +2,7 @@ import { StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../Text';
 import { useLang } from '../../i18n';
 import { updateSettings, useSettings, type TrixHouseRules as Rules } from '../../settings';
+import { ChipRow } from '../MatchSettings';
 import { colors, radius } from '../theme';
 
 export function TrixHouseRules() {
@@ -12,6 +13,15 @@ export function TrixHouseRules() {
     <>
       <Text style={styles.section}>{t('houseRules')}</Text>
       <View style={styles.note}>
+        <Text style={styles.toggleLabel}>{t('ruleKingdoms')}</Text>
+        <View style={{ marginTop: 8, marginBottom: 6 }}>
+          <ChipRow
+            label={t('ruleKingdoms')}
+            options={[1, 2, 3, 4].map((n) => ({ id: n, label: `${n} · ${n * 5} ${t('deals')}` }))}
+            value={rules.kingdoms}
+            onChange={(n) => set({ kingdoms: n })}
+          />
+        </View>
         <Toggle label={t('rulePartners')} hint={t('rulePartnersHint')} value={rules.partners} onChange={(v) => set({ partners: v })} />
         <Toggle label={t('ruleTrixDouble')} hint={t('ruleTrixDoubleHint')} value={rules.allowDoubling} onChange={(v) => set({ allowDoubling: v })} />
         <Toggle label={t('ruleHeartLead')} hint={t('ruleHeartLeadHint')} value={rules.restrictHeartLead} onChange={(v) => set({ restrictHeartLead: v })} />

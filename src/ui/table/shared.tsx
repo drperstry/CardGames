@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
 import Animated, { SlideInDown, SlideInLeft, SlideInRight, SlideInUp, ZoomIn } from 'react-native-reanimated';
@@ -9,6 +9,43 @@ import type { SeatInfo } from '../../net/protocol';
 import { PlayingCard } from '../PlayingCard';
 import { Avatar } from '../kit';
 import { colors, gradients, radius, shadow } from '../theme';
+
+// ───────────────────────── Turn clock ─────────────────────────
+
+export interface TurnClock {
+  endsAt: number | null;
+  totalMs: number | null;
+  pending: number[];
+}
+export const TurnClockContext = createContext<TurnClock>({ endsAt: null, totalMs: null, pending: [] });
+
+/** Live progress of the turn clock: seconds left and fraction remaining (1 → 0). */
+export function useTurnProgress(): { secondsLeft: number; fraction: number } | null {
+  const { endsAt, totalMs } = useContext(TurnClockContext);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (endsAt === null) return;
+    const h = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(h);
+  }, [endsAt]);
+  if (endsAt === null) return null;
+  const left = Math.max(0, endsAt - now);
+  return { secondsLeft: Math.ceil(left / 1000), fraction: totalMs ? Math.min(1, left / totalMs) : 1 };
+}
+
+export const clockColor = (fraction: number) => (fraction > 0.5 ? colors.us : fraction > 0.2 ? colors.gold : colors.danger);
+
+/** Thin bar that shrinks as the turn runs out. */
+export function TimerBar({ seat, width = 72 }: { seat: number; width?: number }) {
+  const { pending } = useContext(TurnClockContext);
+  const progress = useTurnProgress();
+  if (!progress || !pending.includes(seat)) return null;
+  return (
+    <View style={[styles.timerTrack, { width }]} accessibilityLabel={`${progress.secondsLeft} ${t('secondsLeft')}`}>
+      <View style={[styles.timerFill, { width: width * progress.fraction, backgroundColor: clockColor(progress.fraction) }]} />
+    </View>
+  );
+}
 
 /** Seconds left until `endsAt` (local clock), ticking 4×/s; null when no timer. */
 export function useCountdown(endsAt: number | null): number | null {
@@ -73,6 +110,7 @@ export function SeatBadge(props: {
           {info && !info.connected ? ` · ${t('disconnected')}` : ''}
         </Text>
       </View>
+      <TimerBar seat={info?.seat ?? -1} />
       <View style={styles.backs}>
         {Array.from({ length: Math.min(count, 8) }).map((_, i) => (
           <View key={i} style={[styles.miniBack, { marginLeft: i ? -10 : 0, transform: [{ rotate: `${(i - Math.min(count, 8) / 2) * 4}deg` }] }]} />
@@ -211,6 +249,8 @@ const styles = StyleSheet.create({
   bubble: { marginTop: 5, backgroundColor: colors.cardFace, paddingHorizontal: 12, paddingVertical: 2, borderRadius: radius.pill, ...shadow },
   bubbleText: { color: colors.ink, fontWeight: '900', fontSize: 14 },
   shown: { flexDirection: 'row', marginTop: 4, paddingLeft: 6 },
+  timerTrack: { height: 5, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.35)', marginTop: 4, overflow: 'hidden' },
+  timerFill: { height: 5, borderRadius: 3 },
   rim: { flex: 1, margin: 10, borderRadius: 150, padding: 7, ...shadow },
   felt: { flex: 1, borderRadius: 144, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   feltLight: { position: 'absolute', width: '90%', height: '60%', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)' },

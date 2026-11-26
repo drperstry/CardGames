@@ -6,7 +6,8 @@ import { leaveTable, startHostedGame, useTable } from '../net/tableStore';
 import { TABLE_VIEWS } from '../ui/tables';
 import { Avatar, Backdrop, GameButton } from '../ui/kit';
 import type { ReactNode } from 'react';
-import { useCountdown } from '../ui/table/shared';
+import { TurnClockContext } from '../ui/table/shared';
+import { RulesButton, TurnClockBadge } from '../ui/table/TableOverlay';
 import { QuickChat } from '../ui/table/QuickChat';
 import { useTableSounds } from '../ui/sound';
 import { colors, radius } from '../ui/theme';
@@ -14,7 +15,6 @@ import { colors, radius } from '../ui/theme';
 export default function TableScreen() {
   const { t } = useLang();
   const { table, snap } = useTable();
-  const secondsLeft = useCountdown(snap?.turnEndsAt ?? null);
   // Bots are named by the host; show them in the viewer's language.
   const seats = (snap?.seats ?? []).map((s) => (s.kind === 'bot' ? { ...s, name: `${t('bot')} ${localDigits(s.seat + 1)}` } : s));
   useTableSounds(snap?.view ?? null, snap?.seat ?? null);
@@ -102,18 +102,12 @@ export default function TableScreen() {
   }
 
   return (
+    <TurnClockContext.Provider value={{ endsAt: snap.turnEndsAt, totalMs: snap.turnTotalMs, pending: snap.pending }}>
     <View style={{ flex: 1 }}>
       <GameTable view={snap.view} seats={seats} onAction={(a: unknown) => table.client.act(a)} onLeave={leave} />
       <QuickChat emotes={snap.emotes} seats={seats} mySeat={snap.seat} onEmote={(id) => table.client.emote(id)} />
-      {secondsLeft !== null && snap.status === 'seated' ? (
-        <View
-          style={[styles.clock, snap.pending.includes(snap.seat ?? -1) && styles.clockMine, secondsLeft <= 5 && styles.clockUrgent]}
-          pointerEvents="none"
-          accessibilityLabel={`${secondsLeft} ${t('secondsLeft')}`}
-        >
-          <Text style={styles.clockText}>⏱ {secondsLeft}</Text>
-        </View>
-      ) : null}
+      <TurnClockBadge myTurn={snap.seat !== null && snap.pending.includes(snap.seat)} timedOutAt={snap.timedOutAt} />
+      <RulesButton rules={snap.rules} />
       {snap.status === 'reconnecting' ? (
         <View style={styles.reconnecting} pointerEvents="box-none">
           <ActivityIndicator color={colors.ink} />
@@ -126,6 +120,7 @@ export default function TableScreen() {
         </View>
       ) : null}
     </View>
+    </TurnClockContext.Provider>
   );
 }
 

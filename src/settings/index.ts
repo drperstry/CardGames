@@ -11,14 +11,18 @@ export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubli
 
 export type TarneebHouseRules = Pick<TarneebConfig, 'targetScore' | 'dealerMustBid' | 'doubleOnFailedThirteen'>;
 
-export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead'>;
+export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead' | 'kingdoms'>;
+
+export type BotSpeed = 'fast' | 'normal' | 'slow';
+export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
 
 export interface Settings {
   name: string;
   lang: 'en' | 'ar' | null; // null = follow the device
   relayUrl: string;
-  /** Seconds per turn on online tables you host (0 = no limit). */
+  /** Seconds per turn for human players on tables you start (0 = no limit). */
   turnSeconds: number;
+  botSpeed: BotSpeed;
   sound: boolean;
   baloot: BalootHouseRules;
   tarneeb: TarneebHouseRules;
@@ -30,10 +34,11 @@ const DEFAULTS: Settings = {
   lang: null,
   relayUrl: DEFAULT_RELAY_URL,
   turnSeconds: 30,
+  botSpeed: 'normal',
   sound: true,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
   tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
-  trix: { partners: false, allowDoubling: true, restrictHeartLead: true },
+  trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 },
 };
 
 const KEY = 'majlis.settings.v1';

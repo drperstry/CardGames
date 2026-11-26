@@ -17,10 +17,12 @@ export interface TrixConfig {
   allowDoubling: boolean;
   /** K♥ contract: hearts may not be led unless the leader holds only hearts (pagat). */
   restrictHeartLead: boolean;
+  /** Match length: 1–4 kingdoms of five deals (4 = the full 20-deal game). */
+  kingdoms: number;
   firstDealer?: number;
 }
 
-export const DEFAULT_TRIX_CONFIG: TrixConfig = { partners: false, allowDoubling: true, restrictHeartLead: true };
+export const DEFAULT_TRIX_CONFIG: TrixConfig = { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 };
 
 export const POINTS = {
   king: 75,
@@ -197,6 +199,10 @@ function startDeal(s: TrixState, deal: number, owner: number, hands: Card[][]): 
   };
 }
 
+export function totalDeals(cfg: Pick<TrixConfig, 'kingdoms'>): number {
+  return Math.min(4, Math.max(1, Math.round(cfg.kingdoms))) * 5;
+}
+
 function init(config: Partial<TrixConfig>, seed: number): TrixState {
   const cfg = { ...DEFAULT_TRIX_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 3;
@@ -346,7 +352,7 @@ function finishDeal(s: TrixState, points: number[]): TrixState {
     scoresAfter: scores,
   };
   const st: TrixState = { ...s, points, scores, history: [...s.history, summary], lastDeal: summary };
-  if (s.deal === 19) return { ...st, phase: 'gameOver', winners: winnersOf(scores, s.config.partners), turn: s.owner };
+  if (s.deal === totalDeals(s.config) - 1) return { ...st, phase: 'gameOver', winners: winnersOf(scores, s.config.partners), turn: s.owner };
   return { ...st, phase: 'dealOver', turn: nextDealer(st) };
 }
 
@@ -413,6 +419,7 @@ export interface TrixView {
   points: number[];
   scores: number[];
   partners: boolean;
+  totalDeals: number;
   history: DealSummary[];
   lastDeal: DealSummary | null;
   winners: number[] | null;
@@ -444,6 +451,7 @@ function view(s: TrixState, seat: number): TrixView {
     points: s.points,
     scores: s.scores,
     partners: s.config.partners,
+    totalDeals: totalDeals(s.config),
     history: s.history,
     lastDeal: s.lastDeal,
     winners: s.winners,

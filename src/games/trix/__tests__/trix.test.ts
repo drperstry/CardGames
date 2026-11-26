@@ -111,6 +111,19 @@ describe('full games with bots', () => {
   });
 });
 
+describe('match length', () => {
+  it('one kingdom = five deals, each contract once, still zero-sum', () => {
+    const s = playGame(4, { kingdoms: 1 });
+    expect(s.history).toHaveLength(5);
+    expect(new Set(s.history.map((d) => d.owner)).size).toBe(1);
+    expect(s.history.map((d) => d.contract).sort()).toEqual([...CONTRACTS].sort());
+    expect(s.scores.reduce((x, y) => x + y, 0)).toBe(0);
+  });
+  it('two kingdoms = ten deals', () => {
+    expect(playGame(6, { kingdoms: 2 }).history).toHaveLength(10);
+  });
+});
+
 describe('guards', () => {
   it('rejects illegal actions', () => {
     const s = E.init({}, 1);

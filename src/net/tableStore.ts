@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { getGameDef } from '../games/registry';
 import { randomSeed } from '../engine/rng';
-import { DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
+import { BOT_SPEED_FACTOR, DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
 import { HostSession } from './hostSession';
 import { createLoopbackPair } from './loopback';
-import type { ClientMsg, HostMsg } from './protocol';
+import type { ClientMsg, HostMsg, MatchRules } from './protocol';
 import { hostOnRelay, joinOnRelay, type RelayHost } from './relayTransport';
 import { TableClient, type TableSnapshot } from './tableClient';
 
@@ -34,14 +34,18 @@ const bump = () => {
 export const getRelayUrl = () => getSettings().relayUrl;
 export const setRelayUrl = (u: string) => updateSettings({ relayUrl: u.trim() || DEFAULT_RELAY_URL });
 
-function newHostSession(gameId: string, online = false) {
+function newHostSession(gameId: string) {
   const def = getGameDef(gameId);
-  return new HostSession(def.engine, def.config(), randomSeed(), {
+  const st = getSettings();
+  const config = def.config();
+  return new HostSession(def.engine, config, randomSeed(), {
     seatCount: def.seatCount,
     bot: def.bot,
     botDelayMs: def.botDelayMs,
     botInterrupt: def.botInterrupt,
-    turnTimeoutMs: online ? getSettings().turnSeconds * 1000 : 0,
+    turnTimeoutMs: st.turnSeconds * 1000,
+    botSpeed: BOT_SPEED_FACTOR[st.botSpeed],
+    rules: { ...(config as MatchRules), turnSeconds: st.turnSeconds, botSpeed: st.botSpeed },
   });
 }
 
@@ -74,7 +78,7 @@ export function startBotTable(gameId: string, name: string) {
 
 export async function hostOnlineTable(gameId: string, name: string): Promise<string> {
   leaveTable();
-  const session = newHostSession(gameId, true);
+  const session = newHostSession(gameId);
   const client = attachLocalPlayer(session, name);
   const relay = hostOnRelay(getRelayUrl(), (conn) => session.attach(conn));
   active = { kind: 'host', gameId, client, session, relay, started: false };

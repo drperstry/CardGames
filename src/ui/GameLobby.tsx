@@ -6,8 +6,8 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '../i18n';
 import { getRelayUrl, hostOnlineTable, joinOnlineTable, setRelayUrl, startBotTable } from '../net/tableStore';
-import { updateSettings, useSettings } from '../settings';
 import { Backdrop, GameButton, Panel } from './kit';
+import { MatchSettingsSheet } from './MatchSettings';
 import { getPlayerName } from './profile';
 import { Text } from './Text';
 import { colors, GAME_ACCENTS, radius, shadow } from './theme';
@@ -28,7 +28,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
   const [relay, setRelay] = useState(getRelayUrl());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { turnSeconds } = useSettings();
+  const [sheet, setSheet] = useState<'bots' | 'host' | null>(null);
   const accent = GAME_ACCENTS[gameId] ?? GAME_ACCENTS.baloot;
   const name = () => getPlayerName(lang === 'ar' ? 'أنا' : 'Me');
   const go = () => router.push('/table');
@@ -50,15 +50,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(80).springify().damping(15)}>
-          <GameButton
-            label={t('playBots')}
-            icon="🤖"
-            size="lg"
-            onPress={() => {
-              startBotTable(gameId, name());
-              go();
-            }}
-          />
+          <GameButton label={t('playBots')} icon="🤖" size="lg" onPress={() => setSheet('bots')} />
         </Animated.View>
 
         <Text style={styles.section}>🌐 {t('online')}</Text>
@@ -68,19 +60,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
             variant="accent"
             accent={accent}
             disabled={busy}
-            onPress={async () => {
-              setError(null);
-              setBusy(true);
-              setRelayUrl(relay);
-              try {
-                await hostOnlineTable(gameId, name());
-                go();
-              } catch (e) {
-                setError(String((e as Error).message ?? e));
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onPress={() => setSheet('host')}
           />
           <View style={styles.divider}>
             <View style={styles.line} />
@@ -120,25 +100,9 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
           <Text style={styles.noteText}>{t('nearbyNote')}</Text>
         </Panel>
 
-        {extra}
-
         <Text style={styles.section}>⚙️ {t('settings')}</Text>
         <Panel>
-          <Text style={styles.label}>⏱ {t('turnTimer')}</Text>
-          <View style={styles.timerRow}>
-            {[0, 20, 30, 45, 60].map((n) => (
-              <Pressable
-                key={n}
-                onPress={() => updateSettings({ turnSeconds: n })}
-                style={[styles.timerOpt, turnSeconds === n && styles.timerOptOn]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: turnSeconds === n }}
-              >
-                <Text style={[styles.timerText, turnSeconds === n && styles.timerTextOn]}>{n ? `${n}${t('secondsShort')}` : t('noLimit')}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Text style={[styles.label, { marginTop: 16 }]}>{t('relayServer')}</Text>
+          <Text style={styles.label}>{t('relayServer')}</Text>
           <TextInput
             value={relay}
             onChangeText={setRelay}
@@ -150,6 +114,35 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
           />
         </Panel>
       </ScrollView>
+
+      <MatchSettingsSheet
+        visible={sheet !== null}
+        mode={sheet ?? 'bots'}
+        title={lang === 'ar' ? title.ar : title.en}
+        onClose={() => setSheet(null)}
+        onStart={async () => {
+          const mode = sheet;
+          setSheet(null);
+          if (mode === 'bots') {
+            startBotTable(gameId, name());
+            go();
+            return;
+          }
+          setError(null);
+          setBusy(true);
+          setRelayUrl(relay);
+          try {
+            await hostOnlineTable(gameId, name());
+            go();
+          } catch (e) {
+            setError(String((e as Error).message ?? e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {extra}
+      </MatchSettingsSheet>
     </Backdrop>
   );
 }

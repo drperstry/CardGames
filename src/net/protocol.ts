@@ -6,6 +6,9 @@ export const PROTOCOL_VERSION = 1;
 
 export type SeatKind = 'human' | 'bot' | 'open';
 
+/** Flat, JSON-safe description of a match's settings. */
+export type MatchRules = Record<string, string | number | boolean>;
+
 export interface SeatInfo {
   seat: number;
   name: string;
@@ -21,9 +24,10 @@ export type ClientMsg =
   | { t: 'ping'; at: number };
 
 export type HostMsg =
-  | { t: 'welcome'; seat: number; token: string; gameId: string }
+  /** `rules`: the match settings chosen by the host, shown read-only to everyone at the table. */
+  | { t: 'welcome'; seat: number; token: string; gameId: string; rules?: MatchRules }
   /** `turnMs`: time left (ms) before the host auto-plays for the pending human seat(s); absent = no timer. */
-  | { t: 'state'; seq: number; view: unknown; pending: number[]; seats: SeatInfo[]; turnMs?: number }
+  | { t: 'state'; seq: number; view: unknown; pending: number[]; seats: SeatInfo[]; turnMs?: number; turnTotalMs?: number; timedOut?: number }
   | { t: 'rejected'; seq: number; reason: string }
   | { t: 'error'; code: 'version' | 'full' | 'bad-message'; message: string }
   | { t: 'chat'; seat: number; text: string }

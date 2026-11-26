@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, type ClientSideConnection, type HostMsg, type SeatInfo } from './protocol';
+import { PROTOCOL_VERSION, type ClientSideConnection, type HostMsg, type MatchRules, type SeatInfo } from './protocol';
 
 export interface TableSnapshot<View> {
   /** `reconnecting`: the link dropped and we are retrying with our seat token. */
@@ -17,6 +17,12 @@ export interface TableSnapshot<View> {
   gameId: string | null;
   /** Local-clock time when the current turn auto-plays (online turn timer), or null. */
   turnEndsAt: number | null;
+  /** Full length of the current turn (ms), for progress bars. */
+  turnTotalMs: number | null;
+  /** Match settings announced by the host. */
+  rules: MatchRules | null;
+  /** Local time when the host last played a move for us because our clock ran out. */
+  timedOutAt: number | null;
 }
 
 export interface TableClientOptions {
@@ -54,6 +60,9 @@ export class TableClient<View, Action> {
     attempts: 0,
     gameId: null,
     turnEndsAt: null,
+    turnTotalMs: null,
+    rules: null,
+    timedOutAt: null,
   };
   private listeners = new Set<(s: TableSnapshot<View>) => void>();
   private seq = 0;
@@ -86,13 +95,15 @@ export class TableClient<View, Action> {
       if (conn !== this.conn) return; // stale link
       switch (m.t) {
         case 'welcome':
-          return this.set({ status: 'seated', seat: m.seat, token: m.token, attempts: 0, error: null, gameId: m.gameId });
+          return this.set({ status: 'seated', seat: m.seat, token: m.token, attempts: 0, error: null, gameId: m.gameId, rules: m.rules ?? null });
         case 'state':
           return this.set({
             view: m.view as View,
             pending: m.pending,
             seats: m.seats,
             turnEndsAt: m.turnMs !== undefined ? this.now() + m.turnMs : null,
+            turnTotalMs: m.turnTotalMs ?? null,
+            ...(m.timedOut !== undefined && m.timedOut === this.snap.seat ? { timedOutAt: this.now() } : {}),
           });
         case 'error':
           return this.set({ status: 'error', error: m.message });

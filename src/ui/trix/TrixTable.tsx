@@ -65,7 +65,7 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
             {view.contract ? t(CONTRACT_KEY[view.contract]) : t('chooseContract')}
           </Text>
           <Text style={styles.contractSub}>
-            {t('kingdom')}: {name(view.owner)} · {view.deal + 1}/20
+            {t('kingdom')}: {name(view.owner)} · {view.deal + 1}/{view.totalDeals}
           </Text>
         </View>
       </View>

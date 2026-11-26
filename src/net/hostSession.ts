@@ -4,6 +4,7 @@ import {
   parseClientMsg,
   type HostMsg,
   type HostSideConnection,
+  type MatchRules,
   type SeatInfo,
 } from './protocol';
 
@@ -41,6 +42,10 @@ export interface HostSessionOptions<State, Action> {
    * bot's move for that seat, like a real table moving on. Off when 0/undefined.
    */
   turnTimeoutMs?: number;
+  /** Multiplies bot think time (0.5 = fast, 1 = normal, 1.6 = slow). */
+  botSpeed?: number;
+  /** Match settings to show every player (sent in `welcome`). */
+  rules?: MatchRules;
   now?: () => number;
   /** Fill seats that are still open with bots when the game starts. */
   scheduler?: Scheduler;
@@ -61,6 +66,8 @@ export class HostSession<State, Action, View, Config = unknown> {
   private turnTimer: unknown = null;
   private turnDeadline: number | null = null;
   private turnArmedSeq = -1;
+  /** Seat whose move the host just made on timeout (announced once, in the next state). */
+  private timedOutSeat: number | null = null;
   private readonly scheduler: Scheduler;
   private started = false;
   private readonly makeToken: () => string;
@@ -114,7 +121,7 @@ export class HostSession<State, Action, View, Config = unknown> {
           conn.send({ t: 'error', code: 'full', message: 'Table is full' });
           return conn.close();
         }
-        conn.send({ t: 'welcome', seat, token: this.seats[seat].token!, gameId: this.engine.id });
+        conn.send({ t: 'welcome', seat, token: this.seats[seat].token!, gameId: this.engine.id, ...(this.opts.rules ? { rules: this.opts.rules } : {}) });
         this.broadcast();
         this.scheduleBots();
         return;
@@ -224,7 +231,7 @@ export class HostSession<State, Action, View, Config = unknown> {
     }
     const seat = this.engine.pendingSeats(this.state).find((s) => this.isBotControlled(s));
     if (seat === undefined) return;
-    const delay = this.opts.botDelayMs?.(this.state, seat) ?? 600;
+    const delay = (this.opts.botDelayMs?.(this.state, seat) ?? 600) * (this.opts.botSpeed ?? 1);
     this.botTimer = this.scheduler.setTimeout(() => {
       this.botTimer = null;
       if (!this.isBotControlled(seat) || !this.engine.pendingSeats(this.state).includes(seat)) {
@@ -245,7 +252,8 @@ export class HostSession<State, Action, View, Config = unknown> {
       view: this.engine.view(this.state, seat),
       pending: this.engine.pendingSeats(this.state),
       seats: this.seatInfo(),
-      ...(this.turnDeadline !== null ? { turnMs: Math.max(0, this.turnDeadline - now) } : {}),
+      ...(this.turnDeadline !== null ? { turnMs: Math.max(0, this.turnDeadline - now), turnTotalMs: this.opts.turnTimeoutMs } : {}),
+      ...(this.timedOutSeat !== null ? { timedOut: this.timedOutSeat } : {}),
     });
   }
 
@@ -272,7 +280,9 @@ export class HostSession<State, Action, View, Config = unknown> {
       if (this.seq !== seqAtArm) return;
       const seat = this.engine.pendingSeats(this.state).find((s) => !this.isBotControlled(s));
       if (seat === undefined) return;
+      this.timedOutSeat = seat;
       this.applyAction(seat, this.opts.bot(this.state, seat)); // auto-play on timeout
+      this.timedOutSeat = null;
     }, ms);
   }
 
