@@ -41,7 +41,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [x] "Sawa" (claim remaining tricks) + "Ekka" call — 2026-11-29: on lead from trick 2; checked against the real hands (claimer must win every trick vs any defence, partner cooperates, locked doubles respected); good claim plays out & scores normally (Kaboot possible), wrong claim = round to the opponents Khasara-style; bots claim only when certain; confirm sheet showing the hand, summary banner, "Ekka!" toast. 14 tests. See docs/rules/baloot.md § Sawa
   - [ ] P2 Owner to confirm the wrong-Sawa penalty (we use "round to opponents"; one source lets opponents choose to play on instead)
   - [ ] P2 Let the declaring player choose which projects to declare (currently best combination auto-picked)
-  - [ ] P2 Timeline of the round (who bid what) + full match score sheet ("النشرة") screen
+  - [x] Timeline of the round (who bid what) + full match score sheet ("النشرة") — 2026-11-29: per-round buyer/contract/×/marks (💥 Kaboot, ✖ Khasara, ✋ Sawa, 🚨 cheat), points + running totals, tap a round for its bid timeline; opens from the score bar or the summary. Own bid shown by the hand during bidding
 - [x] **Tarneeb** (Levant) — 2026-11-23 (see `docs/rules/tarneeb.md`): 7–13 auction with permanent passes, declarer names trump and leads, follow-suit play, pagat/Jawaker scoring (Kaboot 16, 13-bid ±26/−16), target 31/41/51/61, house rules (dealer must bid, double on failed 13), heuristic bot, table UI. 21 tests.
   - [ ] P1 No-trump contracts; Egyptian variant (suit bids + double); one-bid Lebanese auction
   - [ ] P2 Real-table cheating mode (revokes) shared with Baloot
@@ -98,7 +98,9 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 
 ### AI
 - [x] Baloot heuristic bot (bid strength, boss-card leads, feeding partner, cheap wins) — 2026-11-23
-- [ ] P1 Card tracking (voids, remaining trumps) and partner signalling; smarter doubling
+- [x] Baloot card tracking (`src/games/baloot/tracker.ts`: voids, outstanding cards/trumps, safe winners vs. players still to act) — 2026-11-29: stops pulling trumps once opponents are out, cashes only un-ruffable winners, leads into partner's void, feeds partner only when safe. +11% points vs. the old bot over 1000 paired deals (old bot kept as level `easy`)
+- [ ] P1 Partner signalling and smarter doubling for Baloot; card tracking for the Tarneeb / 400 / Trix bots (reuse the tracker idea)
+- [ ] P2 Expose bot level (easy/normal) in match settings (engine side exists for Baloot)
 - [ ] P2 Difficulty levels (easy/normal/hard), Monte-Carlo sampling for hard
 
 ---
@@ -106,13 +108,14 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 ## Known issues
 - App identifiers in `app.json` (`com.majlis.cards`) and the relay URL in `eas.json` are placeholders — see docs/DEPLOYMENT.md.
 - Local WiFi/Bluetooth are not implemented yet; the lobby shows a note. Online play needs `npm run server` reachable from phones (default `ws://localhost:8787` only works on simulators/web).
-- The Hokum bidder's own bid bubble is not shown near their hand (only opponents' bubbles).
 - Basra capture-sweep and basra-banner timing only checked on web; confirm on a device.
 - Failed-Sawa summary lists projects per team in the "Projects" row while the total goes to the winners (same convention as a caught cheat) — could confuse; consider showing them under the winning team.
-- Trix (individual scoring) still shows Us/Them team tags in the waiting room.
+- Round-summary labels are now centred (natural alignment) instead of hard-left so they read correctly in Arabic; check on a device.
+- Web switches are forced LTR (react-native-web's Switch breaks under RTL); native switches follow the platform.
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-29 — Run 14 (smarter bot + score sheet):** Baloot bot counts cards (voids, outstanding trumps, safe winners) — +11% points over the old bot on identical deals. Match score sheet (النشرة) with per-round bid timeline; own bid shown during bidding. Fixed every modal rendering LTR in Arabic (new `AppModal`), web switches under RTL, Trix waiting-room team tags. Checked at phone size in English and Arabic (web), Android bundle exports. 210 tests.
 - **2026-11-29 — Run 13 (Sawa + waiting room):** Baloot Sawa claim (researched in Arabic sources; exhaustive claim check with memo + node budget, cheap sufficient test first) and Ekka call; bots claim only certain Sawas. Waiting room for host and joiners with seat picking, host swap/kick, protocol `sit`/`started`/`kicked`; loopback close now ordered after in-flight messages. Checked at phone size in English and Arabic (Sawa sheet & summary; two-browser host/guest over the local relay). 203 tests.
 - **2026-11-29 — Run 12 (Basra):** Fifth game, Basra: researched (pagat incl. regional variants, Jawaker), engine, card-counting bot, 34 tests, table UI with capture preview / sweep / basra banner, lobby + home tile, house rules, English + Arabic; checked at phone size in both languages. 185 tests.
 - **2026-11-29 — Run 11 (400):** Fourth game, 400 (أربعمية): researched (pagat, Jawaker, Wikipedia; conflicts documented as house rules + open questions), engine, bot, 31 tests, table UI, lobby, home tile, house-rule sheet and in-game rules summary, English + Arabic. 151 tests.
