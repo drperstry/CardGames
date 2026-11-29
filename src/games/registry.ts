@@ -6,6 +6,8 @@ import { tarneebBot, tarneebBotDelay } from './tarneeb/bot';
 import { tarneebEngine } from './tarneeb/engine';
 import { fourHundredBot, fourHundredBotDelay } from './fourhundred/bot';
 import { fourHundredEngine } from './fourhundred/engine';
+import { basraBot, basraBotDelay } from './basra/bot';
+import { basraEngine } from './basra/engine';
 import { trixBot, trixBotDelay } from './trix/bot';
 import { trixEngine } from './trix/engine';
 
@@ -54,6 +56,14 @@ export const GAME_DEFS: Record<string, GameDef> = {
     bot: fourHundredBot,
     botDelayMs: fourHundredBotDelay,
     config: () => ({ ...getSettings().fourhundred }),
+  },
+  basra: {
+    id: 'basra',
+    seatCount: 4,
+    engine: basraEngine,
+    bot: basraBot,
+    botDelayMs: basraBotDelay,
+    config: () => ({ ...getSettings().basra }),
   },
 };
 

@@ -3,6 +3,7 @@ import type { BalootConfig } from '../games/baloot/engine';
 import type { TarneebConfig } from '../games/tarneeb/engine';
 import type { TrixConfig } from '../games/trix/engine';
 import type { FourHundredConfig } from '../games/fourhundred/engine';
+import type { BasraConfig } from '../games/basra/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -15,6 +16,8 @@ export type TarneebHouseRules = Pick<TarneebConfig, 'targetScore' | 'dealerMustB
 export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead' | 'kingdoms'>;
 
 export type FourHundredHouseRules = Pick<FourHundredConfig, 'targetScore' | 'highBids' | 'reduceFiveSix' | 'risingMinBid' | 'risingTotal'>;
+
+export type BasraHouseRules = Pick<BasraConfig, 'targetScore' | 'sevenDiamonds' | 'jackDoubleBasra'>;
 
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
@@ -31,6 +34,7 @@ export interface Settings {
   tarneeb: TarneebHouseRules;
   trix: TrixHouseRules;
   fourhundred: FourHundredHouseRules;
+  basra: BasraHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -44,6 +48,7 @@ const DEFAULTS: Settings = {
   tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
   trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 },
   fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
+  basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -60,6 +65,7 @@ function load(): Settings {
       tarneeb: { ...DEFAULTS.tarneeb, ...(parsed.tarneeb ?? {}) },
       trix: { ...DEFAULTS.trix, ...(parsed.trix ?? {}) },
       fourhundred: { ...DEFAULTS.fourhundred, ...(parsed.fourhundred ?? {}) },
+      basra: { ...DEFAULTS.basra, ...(parsed.basra ?? {}) },
     };
   } catch {
     return DEFAULTS;

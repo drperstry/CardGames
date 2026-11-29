@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { SeatInfo } from '../net/protocol';
 import { BalootTable } from './baloot/BalootTable';
+import { BasraTable } from './basra/BasraTable';
 import { FourHundredTable } from './fourhundred/FourHundredTable';
 import { TarneebTable } from './tarneeb/TarneebTable';
 import { TrixTable } from './trix/TrixTable';
@@ -19,4 +20,5 @@ export const TABLE_VIEWS: Record<string, ComponentType<TableViewProps>> = {
   tarneeb: TarneebTable,
   trix: TrixTable,
   fourhundred: FourHundredTable,
+  basra: BasraTable,
 };

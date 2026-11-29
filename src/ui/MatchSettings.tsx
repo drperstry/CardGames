@@ -130,6 +130,8 @@ const RULE_LABELS: Record<string, StringKey> = {
   reduceFiveSix: 'ruleReduceFiveSix',
   risingMinBid: 'ruleRisingMinBid',
   risingTotal: 'ruleRisingTotal',
+  sevenDiamonds: 'ruleKomi',
+  jackDoubleBasra: 'ruleJackDouble',
 };
 
 function ruleValue(key: string, v: string | number | boolean): string {

@@ -36,6 +36,7 @@ export const GAME_ACCENTS: Record<string, readonly [string, string]> = {
   tarneeb: ['#4FD1C5', '#2B6CB0'],
   trix: ['#F687B3', '#9F3AA8'],
   fourhundred: ['#FC8181', '#B83280'],
+  basra: ['#F6E05E', '#38A169'],
   hand: ['#9AE6B4', '#2F855A'],
   estimation: ['#FBD38D', '#C05621'],
   kout: ['#90CDF4', '#4C51BF'],
