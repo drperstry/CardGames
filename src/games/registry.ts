@@ -8,6 +8,8 @@ import { fourHundredBot, fourHundredBotDelay } from './fourhundred/bot';
 import { fourHundredEngine } from './fourhundred/engine';
 import { basraBot, basraBotDelay } from './basra/bot';
 import { basraEngine } from './basra/engine';
+import { heartsBot, heartsBotDelay } from './hearts/bot';
+import { heartsEngine } from './hearts/engine';
 import { spadesBot, spadesBotDelay } from './spades/bot';
 import { spadesEngine } from './spades/engine';
 import { trixBot, trixBotDelay } from './trix/bot';
@@ -74,6 +76,14 @@ export const GAME_DEFS: Record<string, GameDef> = {
     bot: spadesBot,
     botDelayMs: spadesBotDelay,
     config: () => ({ ...getSettings().spades }),
+  },
+  hearts: {
+    id: 'hearts',
+    seatCount: 4,
+    engine: heartsEngine,
+    bot: heartsBot,
+    botDelayMs: heartsBotDelay,
+    config: () => ({ ...getSettings().hearts }),
   },
 };
 

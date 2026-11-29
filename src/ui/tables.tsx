@@ -3,6 +3,7 @@ import type { SeatInfo } from '../net/protocol';
 import { BalootTable } from './baloot/BalootTable';
 import { BasraTable } from './basra/BasraTable';
 import { FourHundredTable } from './fourhundred/FourHundredTable';
+import { HeartsTable } from './hearts/HeartsTable';
 import { SpadesTable } from './spades/SpadesTable';
 import { TarneebTable } from './tarneeb/TarneebTable';
 import { TrixTable } from './trix/TrixTable';
@@ -23,4 +24,5 @@ export const TABLE_VIEWS: Record<string, ComponentType<TableViewProps>> = {
   fourhundred: FourHundredTable,
   basra: BasraTable,
   spades: SpadesTable,
+  hearts: HeartsTable,
 };

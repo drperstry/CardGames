@@ -1,5 +1,7 @@
 import { balootBot } from '../../games/baloot/bot';
 import { balootEngine, strictPlays, type BalootAction, type BalootView } from '../../games/baloot/engine';
+import { heartsBot } from '../../games/hearts/bot';
+import { heartsEngine } from '../../games/hearts/engine';
 import { HostSession, type Scheduler } from '../hostSession';
 import { createLoopbackPair } from '../loopback';
 import type { ClientMsg, HostMsg } from '../protocol';
@@ -128,6 +130,40 @@ describe('turn timer', () => {
     await settle();
     expect(session.getState().bids[0]?.seat).toBe(0);
     expect(me.client.snapshot.timedOutAt).not.toBeNull(); // the player is told a move was made for them
+  });
+
+  it('times out every stalling human at once in a simultaneous phase (Hearts pass)', async () => {
+    const scheduler = manualScheduler();
+    const session = new HostSession(heartsEngine, {}, 7, { seatCount: 4, bot: heartsBot, scheduler, turnTimeoutMs: 30_000 });
+    connect(session, 'A');
+    connect(session, 'B');
+    await settle();
+    session.start();
+    await settle();
+    expect(heartsEngine.pendingSeats(session.getState())).toEqual([0, 1, 2, 3]);
+    // The turn timer was armed first; when it fires both stalling humans are passed for together.
+    scheduler.runNext();
+    await settle();
+    expect(heartsEngine.pendingSeats(session.getState())).toEqual([2, 3]);
+    scheduler.runNext();
+    scheduler.runNext();
+    expect(session.getState().phase).toBe('playing');
+  });
+
+  it('accepts a human Hearts pass with the cards in any order', async () => {
+    const scheduler = manualScheduler();
+    const session = new HostSession(heartsEngine, {}, 8, { seatCount: 4, bot: heartsBot, scheduler });
+    const { client } = connect(session, 'A');
+    await settle();
+    session.start();
+    await settle();
+    const hand = session.getState().hands[0];
+    client.act({ type: 'pass', cards: [hand[7], hand[2], hand[11]] } as never);
+    await settle();
+    expect(session.getState().passes[0]).toEqual([hand[7], hand[2], hand[11]]);
+    client.act({ type: 'pass', cards: 'nonsense' } as never);
+    await settle();
+    expect(session.getState().passes[0]).toEqual([hand[7], hand[2], hand[11]]);
   });
 
   it('sends the full turn length and the match rules to players', async () => {

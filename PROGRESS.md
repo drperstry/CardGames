@@ -57,10 +57,13 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] **Spades (سبيدز)** — 2026-11-29 (see `docs/rules/spades.md`; pagat + Bicycle agree on the core game): clockwise deal/bid/play, bids 1–13 or Nil, spades can't be led until broken, 10/trick + 1/bag, set −10/trick, Nil ±100 (failed Nil's tricks are bags, don't help partner), 10 bags −100 with carry-over, 500 target (300/200), both over → higher wins, tie plays on. House rules: target, Nil on/off, bag penalty on/off. Bot: tuned trick estimate, Nil bids, covers a Nil partner, attacks an opponent's Nil, ducks to avoid bags, tries to set. Table UI with bid pad (Nil + points), team bid/tricks line, spades-broken note, bags 🎒 in the score chips, per-team deal breakdown. 28 tests.
   - [ ] P2 Blind Nil (±200 when 100+ behind, two-card exchange); optional −200 loss, 10-for-200 / Boston
   - [ ] P2 Bot card tracking (reuse the Baloot tracker idea)
+- [x] **Hearts (هارتس)** — 2026-11-29 (see `docs/rules/hearts.md`; pagat + Bicycle): clockwise deal/play, simultaneous 3-card pass left/right/across/keep, 2♣ leads, hearts can't be led until broken, hearts 1 · Q♠ 13, shooting the moon, to 100 and lowest wins (tie for lowest plays on). House rules where the sources differ: no points on the first trick (on), Q♠ breaks hearts (off), moon = others +26 / shooter −26, target 100/50. Bot passes dangerous spades/high hearts/short suits, ducks, dumps the queen, stops moon shots (1.8 pts/hand vs 7.6–10.6 for random players). Table UI with pass picker, ★ received cards, points-taken bubbles, moon banner, per-hand score sheet. 30 tests.
+  - [ ] P2 Shooter chooses −26/+26 at hand end (pagat); Omnibus J♦ −10; Black Maria / partnership variants
+  - [ ] P2 Bot card tracking (voids, who can still take the queen)
 - [ ] **Estimation** — BLOCKED on rules: sources conflict on core rules; see `docs/research/estimation.md` for a proposal the owner should confirm
 - [ ] **Kout Bo 4 / Bo 6** — rules partly unclear (joker leads); see `docs/research/kout.md`. Bo 6 also needs a 6-seat table layout: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
 - [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6
-- [ ] P3 Hearts, Konkan, Solitaire
+- [ ] P3 Konkan, Solitaire
 
 ### Platform
 - [x] Game registry (`src/games/registry.ts`) + table view registry (`src/ui/tables.tsx`); generic lobby (`src/ui/GameLobby.tsx`) and `/table` route — adding a game = engine + bot + table view + 2 registry lines — 2026-11-23
@@ -75,6 +78,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] Auto-reconnect in `TableClient` (backoff, reclaims seat by token, "Reconnecting…" banner with retry) — 2026-11-23
 - [x] Relay hardening: `/healthz`, per-connection rate limits, room cap, graceful shutdown; Dockerfile + fly.toml — 2026-11-23
 - [x] Seat picking / team arrangement / kick in the waiting room — 2026-11-29: tap an open seat to move (keeps your reconnect token), host swaps players (⇄) and removes them (✕; mid-game a bot takes over for good); joiners now see the waiting room too. 4 tests
+- [x] Turn timer in simultaneous phases: on timeout the host now plays for **every** stalling human at once (was one at a time, restarting the clock); client actions the engine accepts but that don't structurally equal a listed action (a Hearts pass in any card order) are no longer rejected — 2026-11-29. 2 tests
 - [ ] P1 Host migration on host disconnect (today the room closes when the host leaves)
 - [ ] P1 Actually deploy the relay and put its `wss://` URL in `eas.json` (needs the owner's hosting account)
 - [ ] P2 Mixed tables (LAN/BT peers + relay peers on one host), spectators
@@ -109,6 +113,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 ---
 
 ## Known issues
+- Hearts' pass is the first simultaneous phase: the timer bar shows on every seat that hasn't passed; check on a device that this reads clearly. The pass picker lifts selected cards; on very narrow phones the 13-card fan overlaps heavily (same as other games).
 - Spades is played clockwise (next = seat + 3) while the other games go anticlockwise; the shared table/timer code is direction-agnostic, but check on a device that the deal animation and turn glow read naturally.
 - App identifiers in `app.json` (`com.majlis.cards`) and the relay URL in `eas.json` are placeholders — see docs/DEPLOYMENT.md.
 - Local WiFi/Bluetooth are not implemented yet; the lobby shows a note. Online play needs `npm run server` reachable from phones (default `ws://localhost:8787` only works on simulators/web).
@@ -119,6 +124,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-29 — Run 16 (Hearts):** Seventh game, Hearts: rules checked on pagat and Bicycle (differences made house rules), engine with the app's first simultaneous phase (the pass), bot, 30 tests, table UI with pass picker and score sheet, lobby, home tile, English + Arabic (new `tf()` for `{placeholder}` strings). Host session: timeout plays for all pending humans; order-insensitive action validation via the engine. Checked at phone size in English and Arabic (web), Android bundle exports. 270 tests.
 - **2026-11-29 — Run 15 (Spades):** Sixth game, Spades: rules checked on pagat and Bicycle, engine (first clockwise game in the app), bot tuned on 400 self-play deals, 28 tests, table UI, lobby, home tile, house rules, English + Arabic. Checked at phone size in English and Arabic (web), Android bundle exports. 238 tests.
 - **2026-11-29 — Run 14 (smarter bot + score sheet):** Baloot bot counts cards (voids, outstanding trumps, safe winners) — +11% points over the old bot on identical deals. Match score sheet (النشرة) with per-round bid timeline; own bid shown during bidding. Fixed every modal rendering LTR in Arabic (new `AppModal`), web switches under RTL, Trix waiting-room team tags. Checked at phone size in English and Arabic (web), Android bundle exports. 210 tests.
 - **2026-11-29 — Run 13 (Sawa + waiting room):** Baloot Sawa claim (researched in Arabic sources; exhaustive claim check with memo + node budget, cheap sufficient test first) and Ekka call; bots claim only certain Sawas. Waiting room for host and joiners with seat picking, host swap/kick, protocol `sit`/`started`/`kicked`; loopback close now ordered after in-flight messages. Checked at phone size in English and Arabic (Sawa sheet & summary; two-browser host/guest over the local relay). 203 tests.

@@ -231,7 +231,7 @@ export class HostSession<State, Action, View, Config = unknown> {
 
   private handleAction(seat: number, action: Action, seq: number, conn: HostSideConnection) {
     const legal = this.engine.legalActions(this.state, seat);
-    if (!legal.some((a) => sameAction(a, action))) {
+    if (!legal.some((a) => sameAction(a, action)) && !this.engineAccepts(seat, action)) {
       conn.send({ t: 'rejected', seq, reason: 'Illegal action' });
       // Resend authoritative state so the client UI resyncs.
       this.sendState(seat);
@@ -251,6 +251,19 @@ export class HostSession<State, Action, View, Config = unknown> {
     this.opts.onStateChange?.(this.state);
     this.broadcast();
     this.scheduleBots();
+  }
+
+  /**
+   * Some actions aren't matched by structural equality (e.g. a Hearts pass lists its three cards in
+   * any order), so let the engine judge. Network input may be malformed: any error counts as illegal.
+   */
+  private engineAccepts(seat: number, action: Action): boolean {
+    try {
+      this.engine.apply(this.state, seat, action);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** A seat is driven by a bot if it's a bot seat, or a human who is disconnected mid-game. */
@@ -326,11 +339,14 @@ export class HostSession<State, Action, View, Config = unknown> {
       this.turnTimer = null;
       this.turnDeadline = null;
       if (this.seq !== seqAtArm) return;
-      const seat = this.engine.pendingSeats(this.state).find((s) => !this.isBotControlled(s));
-      if (seat === undefined) return;
-      this.timedOutSeat = seat;
-      this.applyAction(seat, this.opts.bot(this.state, seat)); // auto-play on timeout
-      this.timedOutSeat = null;
+      // Auto-play every human still pending (several at once in simultaneous phases, e.g. the Hearts pass).
+      const humansNow = this.engine.pendingSeats(this.state).filter((s) => !this.isBotControlled(s));
+      for (const seat of humansNow) {
+        if (!this.engine.pendingSeats(this.state).includes(seat)) continue;
+        this.timedOutSeat = seat;
+        this.applyAction(seat, this.opts.bot(this.state, seat));
+        this.timedOutSeat = null;
+      }
     }, ms);
   }
 

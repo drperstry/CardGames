@@ -235,6 +235,33 @@ const en = {
   ruleNilHint: 'Bid 0 tricks for +100 (−100 if you take any).',
   ruleBags: 'Bag penalty',
   ruleBagsHint: 'Every 10 overtricks a side collects costs 100 points.',
+  hrPassTitle: 'Choose 3 cards to pass',
+  hrPassTo: 'Pass to {name} ({dir})',
+  hrLeft: 'left',
+  hrRight: 'right',
+  hrAcross: 'across',
+  hrNoPass: 'Keeper hand — no passing',
+  hrPassBtn: 'Pass 3 cards',
+  hrPicked: '{n}/3 chosen',
+  hrWaitingPass: 'Waiting for the others to pass…',
+  hrPassed: 'Passed',
+  hrReceived: 'Received from {name}',
+  hrBroken: 'Hearts broken',
+  hrNotBroken: 'Hearts not broken yet',
+  hrTaken: 'This hand',
+  hrMoon: '{name} shot the moon! 🌙',
+  hrPointsRule: 'Each heart 1 · Q♠ 13 · take all 26 to shoot the moon',
+  hrWinRule: 'When someone reaches the target, the lowest score wins.',
+  hrLowWins: 'Lowest score wins',
+  hrSheet: 'Score sheet',
+  hrHand: 'Hand',
+  rulePointsFirst: 'No points on the first trick',
+  rulePointsFirstHint: 'No hearts or Q♠ on the first trick unless you have nothing else.',
+  ruleQueenBreaks: 'Q♠ breaks hearts',
+  ruleQueenBreaksHint: 'Once the queen is played, hearts may be led.',
+  ruleMoon: 'Shooting the moon',
+  ruleMoonOthers: 'Others +26',
+  ruleMoonSelf: 'Shooter −26',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -472,6 +499,33 @@ const ar: Record<StringKey, string> = {
   ruleNilHint: 'تطلب صفر أكلات مقابل +١٠٠ (−١٠٠ إذا أكلت أي أكلة).',
   ruleBags: 'عقوبة الأكياس',
   ruleBagsHint: 'كل ١٠ أكلات زيادة يجمعها الفريق تكلّف ١٠٠ نقطة.',
+  hrPassTitle: 'اختر ٣ أوراق تمرّرها',
+  hrPassTo: 'مرّر لـ {name} ({dir})',
+  hrLeft: 'يسار',
+  hrRight: 'يمين',
+  hrAcross: 'المقابل',
+  hrNoPass: 'يد بدون تمرير',
+  hrPassBtn: 'مرّر ٣ أوراق',
+  hrPicked: 'اخترت {n}/3',
+  hrWaitingPass: 'ننتظر الباقين يمرّرون…',
+  hrPassed: 'مرّر',
+  hrReceived: 'وصلتك من {name}',
+  hrBroken: 'انكسرت الكبّة',
+  hrNotBroken: 'الكبّة ما انكسرت بعد',
+  hrTaken: 'هاليد',
+  hrMoon: '{name} أكل كل النقاط! 🌙',
+  hrPointsRule: 'كل كبّة ١ · بنت السبيت ١٣ · إذا أكلت الـ٢٦ كلها تنقلب عليهم',
+  hrWinRule: 'إذا وصل أحد للهدف، الأقل نقاط يفوز.',
+  hrLowWins: 'الأقل نقاط يفوز',
+  hrSheet: 'النشرة',
+  hrHand: 'اليد',
+  rulePointsFirst: 'لا نقاط في أول أكلة',
+  rulePointsFirstHint: 'ممنوع الكبّة أو بنت السبيت في أول أكلة إلا إذا ما عندك غيرها.',
+  ruleQueenBreaks: 'بنت السبيت تكسر الكبّة',
+  ruleQueenBreaksHint: 'إذا نزلت البنت يصير مسموح تبدأ بالكبّة.',
+  ruleMoon: 'أكل كل النقاط',
+  ruleMoonOthers: 'الباقين +٢٦',
+  ruleMoonSelf: 'اللي أكلها −٢٦',
 };
 
 export type Lang = 'en' | 'ar';
@@ -490,6 +544,11 @@ export function getLang() {
 
 export function t(key: StringKey): string {
   return lang === 'ar' ? ar[key] : en[key];
+}
+
+/** `t` with `{placeholder}` substitution. */
+export function tf(key: StringKey, vars: Record<string, string | number>): string {
+  return t(key).replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
 export function useLang() {

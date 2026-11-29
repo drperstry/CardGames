@@ -5,6 +5,7 @@ import type { TrixConfig } from '../games/trix/engine';
 import type { FourHundredConfig } from '../games/fourhundred/engine';
 import type { BasraConfig } from '../games/basra/engine';
 import type { SpadesConfig } from '../games/spades/engine';
+import type { HeartsConfig } from '../games/hearts/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -21,6 +22,8 @@ export type FourHundredHouseRules = Pick<FourHundredConfig, 'targetScore' | 'hig
 export type BasraHouseRules = Pick<BasraConfig, 'targetScore' | 'sevenDiamonds' | 'jackDoubleBasra'>;
 
 export type SpadesHouseRules = Pick<SpadesConfig, 'targetScore' | 'allowNil' | 'bagPenalty'>;
+
+export type HeartsHouseRules = Pick<HeartsConfig, 'targetScore' | 'noPointsFirstTrick' | 'queenBreaksHearts' | 'moon'>;
 
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
@@ -39,6 +42,7 @@ export interface Settings {
   fourhundred: FourHundredHouseRules;
   basra: BasraHouseRules;
   spades: SpadesHouseRules;
+  hearts: HeartsHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -54,6 +58,7 @@ const DEFAULTS: Settings = {
   fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
   basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
   spades: { targetScore: 500, allowNil: true, bagPenalty: true },
+  hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -72,6 +77,7 @@ function load(): Settings {
       fourhundred: { ...DEFAULTS.fourhundred, ...(parsed.fourhundred ?? {}) },
       basra: { ...DEFAULTS.basra, ...(parsed.basra ?? {}) },
       spades: { ...DEFAULTS.spades, ...(parsed.spades ?? {}) },
+      hearts: { ...DEFAULTS.hearts, ...(parsed.hearts ?? {}) },
     };
   } catch {
     return DEFAULTS;
