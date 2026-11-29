@@ -55,11 +55,14 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [ ] P2 2- and 3-player Basra (registry/lobby need variable seat counts); Lebanese scoring table as a house rule
   - [ ] P3 Let the player choose between different capture sets when it matters
 - [x] **Spades (سبيدز)** — 2026-11-29 (see `docs/rules/spades.md`; pagat + Bicycle agree on the core game): clockwise deal/bid/play, bids 1–13 or Nil, spades can't be led until broken, 10/trick + 1/bag, set −10/trick, Nil ±100 (failed Nil's tricks are bags, don't help partner), 10 bags −100 with carry-over, 500 target (300/200), both over → higher wins, tie plays on. House rules: target, Nil on/off, bag penalty on/off. Bot: tuned trick estimate, Nil bids, covers a Nil partner, attacks an opponent's Nil, ducks to avoid bags, tries to set. Table UI with bid pad (Nil + points), team bid/tricks line, spades-broken note, bags 🎒 in the score chips, per-team deal breakdown. 28 tests.
-  - [ ] P2 Blind Nil (±200 when 100+ behind, two-card exchange); optional −200 loss, 10-for-200 / Boston
+  - [x] Blind Nil (pagat; house rule, off by default) — 2026-11-29: side 100+ behind keeps cards face down until it bids Blind Nil (±200) or looks; no Blind Double Nil; 2-card exchange with partner (partners-only visibility, ★ marks); bot gambles only when 200+ behind. 6 tests
+  - [ ] P2 Optional −200 loss, 10-for-200 / Boston; Blind Nil sub-variants (50/100 values, no exchange)
   - [ ] P2 Bot card tracking (reuse the Baloot tracker idea)
 - [x] **Hearts (هارتس)** — 2026-11-29 (see `docs/rules/hearts.md`; pagat + Bicycle): clockwise deal/play, simultaneous 3-card pass left/right/across/keep, 2♣ leads, hearts can't be led until broken, hearts 1 · Q♠ 13, shooting the moon, to 100 and lowest wins (tie for lowest plays on). House rules where the sources differ: no points on the first trick (on), Q♠ breaks hearts (off), moon = others +26 / shooter −26, target 100/50. Bot passes dangerous spades/high hearts/short suits, ducks, dumps the queen, stops moon shots (1.8 pts/hand vs 7.6–10.6 for random players). Table UI with pass picker, ★ received cards, points-taken bubbles, moon banner, per-hand score sheet. 30 tests.
-  - [ ] P2 Shooter chooses −26/+26 at hand end (pagat); Omnibus J♦ −10; Black Maria / partnership variants
+  - [x] Shooter's choice moon rule (pagat) — 2026-11-29: `moonChoice` phase after the last trick; bot picks the winning / safest option. 4 tests
+  - [ ] P2 Omnibus J♦ −10; Black Maria / partnership variants
   - [ ] P2 Bot card tracking (voids, who can still take the queen)
+- [ ] **Leekha (ليخة)** — ON HOLD for rules: only Jawaker documents it and contradicts itself (teams vs individual, who wins at 101); see `docs/research/leekha.md` for a proposal (thin variant of the Hearts engine) the owner should confirm
 - [ ] **Estimation** — BLOCKED on rules: sources conflict on core rules; see `docs/research/estimation.md` for a proposal the owner should confirm
 - [ ] **Kout Bo 4 / Bo 6** — rules partly unclear (joker leads); see `docs/research/kout.md`. Bo 6 also needs a 6-seat table layout: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
 - [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6
@@ -106,13 +109,17 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 ### AI
 - [x] Baloot heuristic bot (bid strength, boss-card leads, feeding partner, cheap wins) — 2026-11-23
 - [x] Baloot card tracking (`src/games/baloot/tracker.ts`: voids, outstanding cards/trumps, safe winners vs. players still to act) — 2026-11-29: stops pulling trumps once opponents are out, cashes only un-ruffable winners, leads into partner's void, feeds partner only when safe. +11% points vs. the old bot over 1000 paired deals (old bot kept as level `easy`)
-- [ ] P1 Partner signalling and smarter doubling for Baloot; card tracking for the Tarneeb / 400 / Trix bots (reuse the tracker idea)
+- [x] Shared trick-game tracker (`src/engine/tracker.ts`: outstanding cards, voids, ruff risk, "secure against later opponents", partner-ruff leads) + Tarneeb bot uses it — 2026-11-29: +0.12 ± 0.05 pts/deal vs the old play over 3000 paired deals (old play = level `easy`). Tried on Spades too: no measurable gain (−0.07 ± 0.20), so not adopted there
+- [ ] P1 Partner signalling and smarter doubling for Baloot; use the tracker in the 400 / Trix bots and find Spades improvements that actually measure positive (bag avoidance, Nil defence)
 - [ ] P2 Expose bot level (easy/normal) in match settings (engine side exists for Baloot)
 - [ ] P2 Difficulty levels (easy/normal/hard), Monte-Carlo sampling for hard
 
 ---
 
 ## Known issues
+- Turn clock pill moved from 214 px to 262 px above the bottom so it sits on the felt rim instead of covering status lines; checked on web for Spades, Hearts, Baloot, Basra at 390×844 — check on a short phone (e.g. 667 px tall) that it doesn't cover the bottom seat area.
+- Spades Blind Nil: a human whose turn timer runs out at the face-down prompt is played by the bot logic (Blind Nil only if 200+ behind, otherwise "look"). Hearts moon choice on timeout also uses the bot's choice.
+- Hearts moon-choice buttons were only checked via tests + lobby/settings screenshots (reaching a real moon shot in the web build isn't practical); check on a device.
 - Hearts' pass is the first simultaneous phase: the timer bar shows on every seat that hasn't passed; check on a device that this reads clearly. The pass picker lifts selected cards; on very narrow phones the 13-card fan overlaps heavily (same as other games).
 - Spades is played clockwise (next = seat + 3) while the other games go anticlockwise; the shared table/timer code is direction-agnostic, but check on a device that the deal animation and turn glow read naturally.
 - App identifiers in `app.json` (`com.majlis.cards`) and the relay URL in `eas.json` are placeholders — see docs/DEPLOYMENT.md.
@@ -124,6 +131,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-29 — Run 17 (Blind Nil, moon choice, card-counting Tarneeb):** Leekha researched — sources conflict on core rules, written up in docs/research/leekha.md and put on hold. Shared trick-game card tracker with 6 tests; Tarneeb's bot uses it (small measured gain; Spades tried and rejected for lack of gain). Spades Blind Nil house rule (face-down hand, ±200, 2-card exchange) with UI, EN + AR and 6 tests. Hearts shooter's-choice moon rule with UI and 4 tests. Turn clock no longer covers status text. Checked at phone size in English and Arabic (web), Android bundle exports. 287 tests.
 - **2026-11-29 — Run 16 (Hearts):** Seventh game, Hearts: rules checked on pagat and Bicycle (differences made house rules), engine with the app's first simultaneous phase (the pass), bot, 30 tests, table UI with pass picker and score sheet, lobby, home tile, English + Arabic (new `tf()` for `{placeholder}` strings). Host session: timeout plays for all pending humans; order-insensitive action validation via the engine. Checked at phone size in English and Arabic (web), Android bundle exports. 270 tests.
 - **2026-11-29 — Run 15 (Spades):** Sixth game, Spades: rules checked on pagat and Bicycle, engine (first clockwise game in the app), bot tuned on 400 self-play deals, 28 tests, table UI, lobby, home tile, house rules, English + Arabic. Checked at phone size in English and Arabic (web), Android bundle exports. 238 tests.
 - **2026-11-29 — Run 14 (smarter bot + score sheet):** Baloot bot counts cards (voids, outstanding trumps, safe winners) — +11% points over the old bot on identical deals. Match score sheet (النشرة) with per-round bid timeline; own bid shown during bidding. Fixed every modal rendering LTR in Arabic (new `AppModal`), web switches under RTL, Trix waiting-room team tags. Checked at phone size in English and Arabic (web), Android bundle exports. 210 tests.
