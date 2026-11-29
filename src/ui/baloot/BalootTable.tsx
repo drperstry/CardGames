@@ -157,10 +157,14 @@ function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTu
   if (view.phase === 'roundOver' || view.phase === 'gameOver') return <View style={styles.actionPanel} />;
   if (!myTurn || buttons.length === 0) {
     const who = seats[view.turn]?.name;
+    const canSawa = myTurn && view.legal.some((a) => a.type === 'sawa');
     return (
       <View style={styles.actionPanel}>
         {myTurn ? (
-          <Text style={styles.turnText}>{t('yourTurn')}</Text>
+          <View style={styles.actionRow}>
+            <Text style={styles.turnText}>{t('yourTurn')}</Text>
+            {canSawa ? <SawaButton view={view} onAction={onAction} /> : null}
+          </View>
         ) : who ? (
           <Text style={styles.waitText}>{who} …</Text>
         ) : null}
@@ -186,6 +190,76 @@ function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTu
         })}
       </View>
     </Animated.View>
+  );
+}
+
+/** Sawa: show your hand and claim every remaining trick (confirm first — a wrong claim loses the round). */
+function SawaButton({ view, onAction }: { view: BalootView; onAction: (a: BalootAction) => void }) {
+  const [open, setOpen] = useState(false);
+  const hand = sortHand(view.hand, view.contract?.trump ?? null);
+  return (
+    <>
+      <Pressable
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          setOpen(true);
+        }}
+        style={({ pressed }) => [styles.sawaBtn, pressed && { opacity: 0.8 }]}
+        accessibilityRole="button"
+        accessibilityLabel={t('sawaTitle')}
+      >
+        <Text style={styles.sawaText}>✋ {t('sawa')}</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>{t('sawaTitle')}</Text>
+            <View style={[styles.shownHand, { marginVertical: 10 }]}>
+              {hand.map((c) => (
+                <PlayingCard key={c} card={c} width={40} />
+              ))}
+            </View>
+            <Text style={styles.waitText}>{t('sawaExplain')}</Text>
+            <GameButton
+              label={t('sawaConfirm')}
+              variant="gold"
+              size="lg"
+              style={{ marginTop: 16 }}
+              onPress={() => {
+                setOpen(false);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                onAction({ type: 'sawa' });
+              }}
+            />
+            <Pressable style={styles.cancelBtn} onPress={() => setOpen(false)} accessibilityRole="button">
+              <Text style={styles.cancelText}>{t('cancel')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function SawaBanner({ sawa, seats, myTeam }: { sawa: NonNullable<NonNullable<BalootView['lastRound']>['sawa']>; seats: SeatInfo[]; myTeam: number }) {
+  const name = seats[sawa.seat]?.name || `#${sawa.seat + 1}`;
+  const winnerTeam = sawa.valid ? team(sawa.seat) : 1 - team(sawa.seat);
+  return (
+    <View style={{ alignItems: 'center', marginBottom: 8 }}>
+      <Text style={[styles.banner, { color: sawa.valid ? colors.gold : colors.danger }]}>
+        {sawa.valid ? '✋' : '✗'} {name}: {sawa.valid ? t('sawaGood') : t('sawaWrong')}
+      </Text>
+      <View style={styles.shownHand} accessibilityLabel={t('sawaShownHand')}>
+        {sortHand(sawa.hand, null).map((c) => (
+          <PlayingCard key={c} card={c} width={30} />
+        ))}
+      </View>
+      {!sawa.valid ? (
+        <Text style={styles.waitText}>
+          {t('roundGoesTo')} {winnerTeam === myTeam ? t('us') : t('them')}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -266,9 +340,12 @@ function useToasts(view: BalootView, seats: SeatInfo[]) {
   const [msg, setMsg] = useState<string | null>(null);
   const prevBaloot = useRef<number | null>(null);
   const prevProjectTeam = useRef<number | null>(null);
+  const prevEkka = useRef<number | null>(null);
   const timer = useTimer();
   useEffect(() => {
     let m: string | null = null;
+    if (view.ekka !== null && prevEkka.current === null) m = `${seats[view.ekka]?.name ?? ''}: ${t('ekka')}!`;
+    prevEkka.current = view.ekka;
     if (view.balootAnnounced !== null && prevBaloot.current === null) m = `${seats[view.balootAnnounced]?.name ?? ''}: ${t('baloot')}!`;
     if (view.projectTeam !== null && prevProjectTeam.current === null) {
       const decl = view.declarations.filter((d) => team(d.seat) === view.projectTeam);
@@ -281,7 +358,7 @@ function useToasts(view: BalootView, seats: SeatInfo[]) {
       setMsg(m);
       timer.set(() => setMsg(null), 1800);
     }
-  }, [view.balootAnnounced, view.projectTeam, view.declarations, view.seat, seats, timer]);
+  }, [view.balootAnnounced, view.projectTeam, view.declarations, view.seat, view.ekka, seats, timer]);
   return msg;
 }
 
@@ -322,7 +399,10 @@ function RoundSummary({
           </Text>
           {r.cheat ? (
             <CheatBanner cheat={r.cheat} seats={seats} myTeam={myTeam} />
-          ) : r.kaboot ? (
+          ) : r.sawa ? (
+            <SawaBanner sawa={r.sawa} seats={seats} myTeam={myTeam} />
+          ) : null}
+          {r.cheat || (r.sawa && !r.sawa.valid) ? null : r.kaboot ? (
             <Text style={styles.banner}>{t('kaboot')}</Text>
           ) : r.declarerFailed ? (
             <Text style={[styles.banner, { color: colors.danger }]}>{t('khasara')}</Text>
@@ -567,6 +647,9 @@ const styles = StyleSheet.create({
   catchFloating: { position: 'absolute', top: 10, right: 18, backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, ...shadow },
   catchInline: { marginTop: 12, alignSelf: 'center', backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill },
   catchText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  sawaBtn: { backgroundColor: colors.gold, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, ...shadow },
+  sawaText: { color: colors.ink, fontWeight: '800', fontSize: 14 },
+  shownHand: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, direction: 'ltr' },
   accuseBtn: { marginTop: 10, backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 12, alignItems: 'center' },
   accuseText: { color: '#fff', fontWeight: '800', fontSize: 16 },
   cancelBtn: { marginTop: 12, paddingVertical: 10, alignItems: 'center' },

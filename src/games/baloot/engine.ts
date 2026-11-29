@@ -1,4 +1,4 @@
-import { buildDeck, removeCard, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
+import { buildDeck, rankOf, removeCard, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
 import { createRng, shuffle } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 import {
@@ -14,6 +14,8 @@ import {
   BALOOT_RANKS,
   cardPoints,
   classifyViolation,
+  isHighestRemaining,
+  isTrump,
   legalPlays,
   plausibleCheats,
   nextSeat,
@@ -26,6 +28,7 @@ import {
   type Play,
 } from './rules';
 import { scoreRound, TOTAL_GAME_POINTS, type RoundScore } from './scoring';
+import { sawaHolds, sawaNextLead, sawaPartnerPlay, type SawaPosition } from './sawa';
 
 // ───────────────────────────── Types ─────────────────────────────
 
@@ -63,6 +66,8 @@ export type BalootAction =
    * which of their plays (trick index + card) and what kind of cheat it was.
    */
   | { type: 'accuse'; target: number; trick: number; card: Card; kind: CheatKind }
+  /** Sawa (سوا): on lead, show your hand and claim every remaining trick. */
+  | { type: 'sawa' }
   | { type: 'nextRound' };
 
 /** A rule-breaking play. Kept in host state only; never sent to clients until caught. */
@@ -83,6 +88,16 @@ export interface CheatOutcome {
   evidence: Violation[];
   /** True if the accusation stopped the round before all 8 tricks were played. */
   midRound: boolean;
+}
+
+/** A Sawa claim: right → the claimer's team takes the remaining tricks; wrong → the opponents take the round. */
+export interface SawaOutcome {
+  seat: number;
+  valid: boolean;
+  /** The hand the claimer showed. */
+  hand: Card[];
+  /** Tricks already played when the claim was made. */
+  atTrick: number;
 }
 
 export interface BidRecord {
@@ -136,6 +151,7 @@ export interface RoundSummary extends RoundScore {
   scoresBefore: [number, number];
   scoresAfter: [number, number];
   cheat: CheatOutcome | null;
+  sawa: SawaOutcome | null;
 }
 
 export type Phase = 'bidding' | 'doubling' | 'playing' | 'roundOver' | 'gameOver';
@@ -554,6 +570,7 @@ function finishRound(s: BalootState): BalootState {
     scoresBefore: s.scores,
     scoresAfter: scores,
     cheat: null,
+    sawa: null,
   };
   // With cheating allowed, the round stays open for review so a late catch can still overturn it.
   const winnerTeam = s.config.allowCheating ? null : matchWinner(scores, s.config.targetScore, summary);
@@ -574,7 +591,7 @@ function accuseOptions(s: BalootState, seat: number): BalootAction[] {
   if (!s.config.allowCheating) return [];
   const anyPlayed = s.tricks.length > 0 || s.trick.length > 0;
   const open =
-    (s.phase === 'playing' && anyPlayed) || (s.phase === 'roundOver' && s.lastRound !== null && s.lastRound.cheat === null);
+    (s.phase === 'playing' && anyPlayed) || (s.phase === 'roundOver' && s.lastRound !== null && s.lastRound.cheat === null && s.lastRound.sawa?.valid !== false);
   if (!open) return [];
   const c = s.contract!;
   const out: BalootAction[] = [];
@@ -620,12 +637,7 @@ function applyAccuse(s: BalootState, accuser: number, a: Extract<BalootAction, {
     ({ raw, projects, baloot, scoresBefore } = last);
   }
 
-  const m = c.multiplier;
-  const awarded: [number, number] = [0, 0];
-  awarded[winner] =
-    TOTAL_GAME_POINTS[c.mode] * m + (projects[0] + projects[1]) * (m > 1 ? 2 : 1) + baloot[0] + baloot[1];
-  const cardGame: [number, number] = [0, 0];
-  cardGame[winner] = TOTAL_GAME_POINTS[c.mode];
+  const { awarded, cardGame } = forfeitAward(c, winner, projects, baloot);
   const scores: [number, number] = [scoresBefore[0] + awarded[0], scoresBefore[1] + awarded[1]];
   const summary: RoundSummary = {
     winnerTeam: winner,
@@ -641,6 +653,7 @@ function applyAccuse(s: BalootState, accuser: number, a: Extract<BalootAction, {
     scoresBefore,
     scoresAfter: scores,
     cheat: { accuser, accused: target, caught, claim, evidence, midRound },
+    sawa: null,
   };
   const history = midRound ? [...s.history, summary] : [...s.history.slice(0, -1), summary];
   return {
@@ -649,6 +662,86 @@ function applyAccuse(s: BalootState, accuser: number, a: Extract<BalootAction, {
     scores,
     history,
     lastRound: summary,
+    turn: nextSeat(s.dealer),
+  };
+}
+
+/** The whole round to one team (Khasara-style): all card points ×multiplier plus every project and Baloot. */
+function forfeitAward(c: Contract, winner: number, projects: [number, number], baloot: [number, number]) {
+  const m = c.multiplier;
+  const awarded: [number, number] = [0, 0];
+  awarded[winner] =
+    TOTAL_GAME_POINTS[c.mode] * m + (projects[0] + projects[1]) * (m > 1 ? 2 : 1) + baloot[0] + baloot[1];
+  const cardGame: [number, number] = [0, 0];
+  cardGame[winner] = TOTAL_GAME_POINTS[c.mode];
+  return { awarded, cardGame };
+}
+
+// ───────────────────────────── Sawa ─────────────────────────────
+
+function canSawa(s: BalootState, seat: number) {
+  return s.phase === 'playing' && s.turn === seat && s.trick.length === 0 && s.tricks.length >= 1 && s.hands[seat].length >= 2;
+}
+
+function sawaPosition(s: BalootState, claimer: number): SawaPosition {
+  const c = s.contract!;
+  return { hands: s.hands, claimer, mode: c.mode, trump: c.trump, locked: c.locked, played: playedCards(s) };
+}
+
+/**
+ * Resolve a Sawa claim against the real hands. A good claim is played out by the
+ * rules (the claimer takes every trick) and scored normally — Kaboot included.
+ * A bad claim gives the whole round to the opponents, as a Khasara.
+ */
+function applySawa(s: BalootState, seat: number): BalootState {
+  const c = s.contract!;
+  const outcome: SawaOutcome = { seat, valid: sawaHolds(sawaPosition(s, seat)), hand: s.hands[seat].slice(), atTrick: s.tricks.length };
+  if (outcome.valid) {
+    let next = s;
+    const partner = partnerOf(seat);
+    while (next.phase === 'playing') {
+      const p = next.turn;
+      const pos = sawaPosition(next, seat);
+      let card: Card;
+      if (p === seat && next.trick.length === 0) card = sawaNextLead(pos) ?? strictPlays(next, p)[0];
+      else if (p === partner) card = sawaPartnerPlay(pos, next.trick);
+      else card = strictPlays(next, p)[0];
+      next = applyPlay(next, p, card);
+    }
+    const summary = { ...next.lastRound!, sawa: outcome };
+    return { ...next, lastRound: summary, history: [...next.history.slice(0, -1), summary] };
+  }
+  const winner = 1 - team(seat);
+  const raw = rawSoFar(s).raw;
+  const projectTeam = s.projectTeam ?? resolveProjects(s.declarations, c.mode, s.dealer);
+  const { projects, baloot } = projectAndBalootTotals({ ...s, projectTeam }, false);
+  const { awarded, cardGame } = forfeitAward(c, winner, projects, baloot);
+  const scores: [number, number] = [s.scores[0] + awarded[0], s.scores[1] + awarded[1]];
+  const summary: RoundSummary = {
+    winnerTeam: winner,
+    kaboot: false,
+    cardGame,
+    awarded,
+    declarerFailed: winner !== team(c.declarer),
+    round: s.round,
+    contract: c,
+    raw,
+    projects,
+    baloot,
+    scoresBefore: s.scores,
+    scoresAfter: scores,
+    cheat: null,
+    sawa: outcome,
+  };
+  const history = [...s.history, summary];
+  const winnerTeam = s.config.allowCheating ? null : matchWinner(scores, s.config.targetScore, summary);
+  return {
+    ...s,
+    phase: winnerTeam === null ? 'roundOver' : 'gameOver',
+    scores,
+    history,
+    lastRound: summary,
+    winnerTeam,
     turn: nextSeat(s.dealer),
   };
 }
@@ -670,7 +763,7 @@ function legalActions(s: BalootState, seat: number): BalootAction[] {
     case 'doubling':
       return doubleOptions(s, seat);
     case 'playing':
-      return [...playOptions(s, seat), ...accuseOptions(s, seat)];
+      return [...playOptions(s, seat), ...(canSawa(s, seat) ? [{ type: 'sawa' } as const] : []), ...accuseOptions(s, seat)];
     case 'roundOver':
       return [...(seat === s.turn ? [{ type: 'nextRound' } as const] : []), ...accuseOptions(s, seat)];
     case 'gameOver':
@@ -696,6 +789,8 @@ function apply(s: BalootState, seat: number, a: BalootAction): BalootState {
       return applyPlay(s, seat, a.card);
     case 'accuse':
       return applyAccuse(s, seat, a);
+    case 'sawa':
+      return applySawa(s, seat);
     case 'nextRound':
       return nextRoundOrEnd(s);
   }
@@ -741,6 +836,16 @@ export interface BalootView {
   rulePlays: Card[];
   /** In roundOver: continuing will end the match. */
   matchWillEnd: boolean;
+  /** Seat that led the current trick with an "Ekka" (Hokum: highest remaining card of a side suit, not an Ace). */
+  ekka: number | null;
+}
+
+function ekkaSeat(s: BalootState): number | null {
+  const c = s.contract;
+  if (!c || c.mode !== 'hokum' || s.phase !== 'playing' || s.trick.length === 0) return null;
+  const lead = s.trick[0];
+  if (isTrump(lead.card, c.mode, c.trump) || rankOf(lead.card) === 'A') return null;
+  return isHighestRemaining(lead.card, { mode: c.mode, trump: c.trump, played: playedCards(s) }) ? lead.seat : null;
 }
 
 function view(s: BalootState, seat: number): BalootView {
@@ -788,6 +893,7 @@ function view(s: BalootState, seat: number): BalootView {
     cheatingAllowed: s.config.allowCheating,
     rulePlays: s.phase === 'playing' && s.turn === seat ? strictPlays(s, seat) : [],
     matchWillEnd: s.phase === 'roundOver' && matchWinner(s.scores, s.config.targetScore, s.lastRound) !== null,
+    ekka: ekkaSeat(s),
   };
 }
 

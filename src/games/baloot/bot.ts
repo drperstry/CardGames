@@ -2,7 +2,8 @@ import { rankOf, suitOf, SUITS, type Card, type Suit } from '../../engine/cards'
 import type { BalootAction, BalootState, CheatKind } from './engine';
 import { sameAction } from '../../engine/types';
 import { balootEngine, strictPlays } from './engine';
-import { beats, cardPoints, isHighestRemaining, isTrump, posFrom, strength, team, winningIndex, type Mode } from './rules';
+import { claimIsSafe } from './sawa';
+import { BALOOT_RANKS, beats, cardPoints, isHighestRemaining, isTrump, posFrom, strength, team, winningIndex, type Mode } from './rules';
 
 /** Rough Sun strength of a hand (aces and protected tens win tricks in Sun). */
 export function sunStrength(hand: readonly Card[]): number {
@@ -104,6 +105,15 @@ function choosePlay(s: BalootState, seat: number, cards: Card[]): Card {
   return lowest(cards);
 }
 
+/** Claim Sawa only when it is certain from what this seat can see. */
+export function botSawa(s: BalootState, seat: number): boolean {
+  const c = s.contract!;
+  const mine = s.hands[seat];
+  const gone = new Set([...s.tricks.flatMap((t) => t.plays.map((p) => p.card)), ...mine]);
+  const outstanding = SUITS.flatMap((su) => BALOOT_RANKS.map((r) => `${r}${su}` as Card)).filter((x) => !gone.has(x));
+  return claimIsSafe(mine, outstanding, c.mode, c.trump, c.locked);
+}
+
 /** Rule-legal heuristic Baloot bot. Always returns an action from `legalActions`. */
 export function balootBot(s: BalootState, seat: number): BalootAction {
   const legal = balootEngine.legalActions(s, seat);
@@ -115,6 +125,7 @@ export function balootBot(s: BalootState, seat: number): BalootAction {
       return chooseDouble(s, seat, legal);
     case 'playing': {
       if (legal.some((a) => a.type === 'declare')) return { type: 'declare' };
+      if (legal.some((a) => a.type === 'sawa') && botSawa(s, seat)) return { type: 'sawa' };
       // Bots always play by the rules, even when the table allows cheating.
       return { type: 'play', card: choosePlay(s, seat, strictPlays(s, seat)) };
     }

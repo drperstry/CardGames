@@ -82,6 +82,18 @@ At a real majlis nobody stops you from playing a wrong card — your opponents h
 - A won Qahwa or reaching 152 is only settled after the review window (the next dealer presses *Continue*).
 - Bots never cheat. They call out an opponent only on **proof** from the table and their own hand, naming the exact play: a revoke (showed out of a suit, later played it), or in Hokum a failure to trump (discarded against an opponent's plain winning card, later played a trump, and every card of the led suit is accounted for so it can't have been a revoke instead).
 
+## Sawa (سوا) — claiming the remaining tricks, and the Ekka call
+Sources: Arabic rules summaries agree that a player whose remaining cards all win may say *"عندي سوا"*; the round then ends and they take every trick still unplayed. If the cards did not justify it, the round's points go in full to the other team and the claimer's team scores zero (e.g. [balootx.com — قوانين البلوت بالتفصيل](https://balootx.com/%D9%82%D9%88%D8%A7%D9%86%D9%8A%D9%86-%D8%A7%D9%84%D8%A8%D9%84%D9%88%D8%AA-%D8%A8%D8%A7%D9%84%D8%AA%D9%81%D8%B5%D9%8A%D9%84/), forum summaries collected 2026-11-29). pagat and Jawaker's published rules don't describe the claim. One store rule page ([rb3haa.com](https://rb3haa.com/%D9%82%D9%88%D8%A7%D9%86%D9%8A%D9%86-%D8%A7%D9%84%D8%A8%D9%84%D9%88%D8%AA/page-1379636210)) says the opponents may instead choose to continue playing; we use the common rule.
+
+As implemented:
+- Offered to the player **on lead** (start of a trick) from the **second trick** on (projects are settled in trick 1), with at least 2 cards left.
+- The claimer shows their hand. The claim is checked against the real hands: it holds if, playing by the rules, **the claimer can win every remaining trick themself whatever the opponents play** (the partner is assumed to cooperate, e.g. discard a high card rather than overtake). Locked doubles are respected (trumps can't be led to draw).
+- **Good claim**: the remaining tricks are played out automatically (claimer wins each, incl. the last-trick 10) and the round is scored normally — Kaboot, Khasara checks, projects and Baloot all apply.
+- **Wrong claim**: the round is scored like a Khasara against the claimer's team — the other team takes 16/26 × multiplier + every scored project (×2 if doubled) + Baloot; the claimer's team gets 0. The summary shows the hand that was claimed with. No cheat accusation can be made after a failed Sawa.
+- The app asks for confirmation; it never hints whether the claim is good (that would leak hidden cards).
+- Bots claim only when it is certain from what they can see (every card they hold is the top outstanding card of its suit, and in Hokum they can draw every outstanding trump first) — so a bot's Sawa never fails.
+- **Ekka (إكة)**: in Hokum, when a player leads a side-suit card that is not an Ace but is the highest card of that suit still out, the table shows "<name>: Ekka!" — the call players make so the partner need not trump (the third-hand rule in *Play obligations* already treats such a lead as an Ace).
+
 ## Known simplifications / backlog
 - Projects are auto-detected; the player chooses *whether* to declare, not which subset.
 - Regional variants not yet offered: Ashkal in round 2 (Riyadh), third bidding round on an exposed Ace, Kawesh redeal.
