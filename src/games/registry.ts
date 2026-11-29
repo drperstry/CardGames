@@ -4,6 +4,8 @@ import { balootBot, balootBotDelay, balootBotInterrupt } from './baloot/bot';
 import { balootEngine } from './baloot/engine';
 import { tarneebBot, tarneebBotDelay } from './tarneeb/bot';
 import { tarneebEngine } from './tarneeb/engine';
+import { fourHundredBot, fourHundredBotDelay } from './fourhundred/bot';
+import { fourHundredEngine } from './fourhundred/engine';
 import { trixBot, trixBotDelay } from './trix/bot';
 import { trixEngine } from './trix/engine';
 
@@ -44,6 +46,14 @@ export const GAME_DEFS: Record<string, GameDef> = {
     bot: trixBot,
     botDelayMs: trixBotDelay,
     config: () => ({ ...getSettings().trix }),
+  },
+  fourhundred: {
+    id: 'fourhundred',
+    seatCount: 4,
+    engine: fourHundredEngine,
+    bot: fourHundredBot,
+    botDelayMs: fourHundredBotDelay,
+    config: () => ({ ...getSettings().fourhundred }),
   },
 };
 

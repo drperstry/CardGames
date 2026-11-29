@@ -47,9 +47,12 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [ ] P2 Smarter bot: card counting, partner-aware bidding
 - [x] **Trix (Kingdoms)** — 2026-11-23 (see `docs/rules/trix.md`): 7♥ owner starts, 4 kingdoms × 5 contracts, King of Hearts / Queens / Diamonds / Collections / Trix layout, exposing (doubling) with exact pagat scoring, early deal end, partners variant, heart-lead restriction, bot, table UI with layout view. 16 tests incl. zero-sum 20-deal games.
   - [ ] P2 Trix Complex variant; throw-in on four 2s; forced penalty discard variant
+- [x] **400 (أربعمية)** (Lebanon/Syria) — 2026-11-29 (see `docs/rules/fourhundred.md`): hearts always trump, one round of individual bids 2–13 (no passing, dealer last), total ≥ 11 or throw-in and the deal passes right, rising minimum bid at 30/40/50, per-player scoring table (Jawaker default; pagat Lebanese table incl. 13 = game as house rule; 5/6 at face value on 30+), win at 41/44 with a positive partner, both-qualify tie-break. Bot (individual trick estimate, dealer saves the deal when close, protects partner's tricks). Table UI with bid pad showing each bid's points, live won/bid bubbles, redeal notice, per-player score sheet. 31 tests.
+  - [ ] P1 Owner to confirm the open questions in `docs/rules/fourhundred.md` (10–13 values, rising total)
+  - [ ] P2 Syrian 41 base table (bids from 1, 7+ doubled); no-court-card redeal; claim remaining tricks
 - [ ] **Estimation** — BLOCKED on rules: sources conflict on core rules; see `docs/research/estimation.md` for a proposal the owner should confirm
 - [ ] **Kout Bo 4 / Bo 6** — rules partly unclear (joker leads); see `docs/research/kout.md`. Bo 6 also needs a 6-seat table layout: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
-- [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6, 400 (Lebanon)
+- [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6
 - [ ] P3 Basra, Spades, Hearts, Konkan, Solitaire
 
 ### Platform
@@ -102,6 +105,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-29 — Run 11 (400):** Fourth game, 400 (أربعمية): researched (pagat, Jawaker, Wikipedia; conflicts documented as house rules + open questions), engine, bot, 31 tests, table UI, lobby, home tile, house-rule sheet and in-game rules summary, English + Arabic. 151 tests.
 - **2026-11-26 — Run 10:** Deal-in animation for hands, trick sweep toward the winner. Scheduled task instructions refreshed (rules-conflict policy, visual checks, native-module caution).
 - **2026-11-26 — Run 9 (timer & match settings):** Turn timer for all tables with seat bars, your-turn clock and timeout notice; pre-game match settings sheet (timer, bot speed, rules, Trix match length); in-game ⚙️ rules view for everyone. 120 tests.
 - **2026-11-23 — Run 8 (look & feel + Arabic):** Full visual redesign (fonts, gradients, cards, avatars, table, buttons, animations, confetti) and Arabic translation completed across every screen.

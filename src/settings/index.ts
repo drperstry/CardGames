@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { BalootConfig } from '../games/baloot/engine';
 import type { TarneebConfig } from '../games/tarneeb/engine';
 import type { TrixConfig } from '../games/trix/engine';
+import type { FourHundredConfig } from '../games/fourhundred/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -12,6 +13,8 @@ export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubli
 export type TarneebHouseRules = Pick<TarneebConfig, 'targetScore' | 'dealerMustBid' | 'doubleOnFailedThirteen'>;
 
 export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead' | 'kingdoms'>;
+
+export type FourHundredHouseRules = Pick<FourHundredConfig, 'targetScore' | 'highBids' | 'reduceFiveSix' | 'risingMinBid' | 'risingTotal'>;
 
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
@@ -27,6 +30,7 @@ export interface Settings {
   baloot: BalootHouseRules;
   tarneeb: TarneebHouseRules;
   trix: TrixHouseRules;
+  fourhundred: FourHundredHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -39,6 +43,7 @@ const DEFAULTS: Settings = {
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
   tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
   trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 },
+  fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -54,6 +59,7 @@ function load(): Settings {
       baloot: { ...DEFAULTS.baloot, ...(parsed.baloot ?? {}) },
       tarneeb: { ...DEFAULTS.tarneeb, ...(parsed.tarneeb ?? {}) },
       trix: { ...DEFAULTS.trix, ...(parsed.trix ?? {}) },
+      fourhundred: { ...DEFAULTS.fourhundred, ...(parsed.fourhundred ?? {}) },
     };
   } catch {
     return DEFAULTS;

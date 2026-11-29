@@ -126,11 +126,16 @@ const RULE_LABELS: Record<string, StringKey> = {
   doubleOnFailedThirteen: 'ruleDoubleThirteen',
   partners: 'rulePartners',
   restrictHeartLead: 'ruleHeartLead',
+  highBids: 'ruleHighBids',
+  reduceFiveSix: 'ruleReduceFiveSix',
+  risingMinBid: 'ruleRisingMinBid',
+  risingTotal: 'ruleRisingTotal',
 };
 
 function ruleValue(key: string, v: string | number | boolean): string {
   if (key === 'turnSeconds') return formatSeconds(Number(v));
   if (key === 'botSpeed') return t(SPEEDS.find((s) => s.id === v)?.key ?? 'speedNormal');
+  if (key === 'highBids') return v === 'pagat' ? t('ruleHighPagat') : t('ruleHighJawaker');
   if (key === 'firstLead') return v === 'declarer' ? t('on') : t('off');
   if (key === 'allowDoubling' && typeof v === 'boolean') return v ? t('on') : t('off');
   if (typeof v === 'boolean') return v ? t('on') : t('off');

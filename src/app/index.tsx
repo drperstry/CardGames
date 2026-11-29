@@ -16,6 +16,7 @@ const GAMES = [
   { id: 'baloot', en: 'Baloot', ar: 'بلوت', players: '4', emblem: '♠♥', ready: true },
   { id: 'tarneeb', en: 'Tarneeb', ar: 'طرنيب', players: '4', emblem: '♣', ready: true },
   { id: 'trix', en: 'Trix', ar: 'تركس', players: '4', emblem: 'K♥', ready: true },
+  { id: 'fourhundred', en: '400', ar: 'أربعمية', players: '4', emblem: '♥', ready: true },
   { id: 'estimation', en: 'Estimation', ar: 'استميشن', players: '4', emblem: '7', ready: false },
   { id: 'kout', en: 'Kout', ar: 'كوت', players: '4/6', emblem: '🃏', ready: false },
   { id: 'hand', en: 'Hand', ar: 'هاند', players: '2–6', emblem: '♦', ready: false },
