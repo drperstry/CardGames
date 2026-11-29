@@ -3,7 +3,11 @@ import type { BalootAction, BalootState, CheatKind } from './engine';
 import { sameAction } from '../../engine/types';
 import { balootEngine, strictPlays } from './engine';
 import { claimIsSafe } from './sawa';
+import { cardMemory, isBoss, mayHold, mayRuff, opponentsMayHaveTrumps, opponentsOf, partnerCanRuff, type CardMemory } from './tracker';
 import { BALOOT_RANKS, beats, cardPoints, isHighestRemaining, isTrump, posFrom, strength, team, winningIndex, type Mode } from './rules';
+
+/** Bot strength: 'easy' plays only by what's on the table; 'normal' counts cards and remembers voids. */
+export type BotLevel = 'easy' | 'normal';
 
 /** Rough Sun strength of a hand (aces and protected tens win tricks in Sun). */
 export function sunStrength(hand: readonly Card[]): number {
@@ -62,7 +66,7 @@ function chooseDouble(s: BalootState, seat: number, legal: BalootAction[]): Balo
   return { type: 'double', call: 'pass' };
 }
 
-function choosePlay(s: BalootState, seat: number, cards: Card[]): Card {
+function choosePlayBasic(s: BalootState, seat: number, cards: Card[]): Card {
   const c = s.contract!;
   const mode: Mode = c.mode;
   const trump = c.trump;
@@ -105,6 +109,116 @@ function choosePlay(s: BalootState, seat: number, cards: Card[]): Card {
   return lowest(cards);
 }
 
+/**
+ * Can any opponent still to play in this trick beat `card`?
+ * Opponents who may still hold the led suit must follow it (only a higher card of that suit
+ * beats us); opponents void in it may trump (Hokum).
+ */
+function threatened(m: CardMemory, s: BalootState, seat: number, card: Card): boolean {
+  const led = s.trick.length ? suitOf(s.trick[0].card) : suitOf(card);
+  const { mode, trump } = m;
+  // Seats still to play after the current one in this trick.
+  const leader = s.trick.length ? s.trick[0].seat : seat;
+  const opps: number[] = [];
+  for (let i = s.trick.length + 1; i < 4; i++) {
+    const o = (leader + i) % 4;
+    if (team(o) !== team(seat)) opps.push(o);
+  }
+  const myTrump = isTrump(card, mode, trump);
+  for (const o of opps) {
+    if (mayHold(m, o, led)) {
+      if (myTrump && led !== trump) continue; // they must follow the led suit
+      if (m.outstanding.some((x) => suitOf(x) === led && beats(x, card, led, mode, trump))) return true;
+    } else if (mode === 'hokum' && trump && mayHold(m, o, trump)) {
+      if (!myTrump) return true;
+      if (m.outstanding.some((x) => isTrump(x, mode, trump) && beats(x, card, led, mode, trump))) return true;
+    }
+  }
+  return false;
+}
+
+/** Card-counting play: remembers voids and outstanding trumps (the default bot). */
+function choosePlaySmart(s: BalootState, seat: number, cards: Card[]): Card {
+  const c = s.contract!;
+  const mode: Mode = c.mode;
+  const trump = c.trump;
+  const m = cardMemory(s, seat);
+  const pts = (x: Card) => cardPoints(x, mode, trump);
+  const str = (x: Card) => strength(x, mode, trump) + (isTrump(x, mode, trump) ? 10 : 0);
+  const suitLen = (su: Suit) => cards.filter((x) => suitOf(x) === su).length;
+  const lowest = (xs: Card[]) =>
+    xs.slice().sort((a, b) => pts(a) - pts(b) || str(a) - str(b) || suitLen(suitOf(a)) - suitLen(suitOf(b)))[0];
+  const isT = (x: Card) => isTrump(x, mode, trump);
+  const opps = opponentsOf(seat);
+
+  if (s.trick.length === 0) {
+    const trumps = cards.filter(isT);
+    const sides = cards.filter((x) => !isT(x));
+    const myTeamDeclared = team(c.declarer) === team(seat);
+    // Pull trumps while the opponents may still have some — never waste them once they're out.
+    if (mode === 'hokum' && myTeamDeclared && opponentsMayHaveTrumps(m)) {
+      const bossTrump = trumps.find((x) => isBoss(m, x));
+      if (bossTrump) return bossTrump;
+    }
+    // Cash side-suit winners nobody can trump.
+    const cashable = sides.filter((x) => isBoss(m, x) && !opps.some((o) => mayRuff(m, o, suitOf(x))));
+    if (cashable.length) return cashable.sort((a, b) => pts(b) - pts(a))[0];
+    // Let partner trump a suit they're out of (when the opponents can't over-ruff it cheaply).
+    if (mode === 'hokum') {
+      const ruffable = sides.filter((x) => partnerCanRuff(m, suitOf(x)) && !opps.some((o) => mayRuff(m, o, suitOf(x))));
+      if (ruffable.length) return lowest(ruffable);
+    }
+    // Otherwise lead low, avoiding suits where a lone Ten would be exposed and suits an opponent ruffs.
+    const safeSides = sides.filter((x) => !opps.some((o) => mayRuff(m, o, suitOf(x))));
+    const pool = safeSides.length ? safeSides : sides.length ? sides : cards;
+    const unguarded = (x: Card) => {
+      const su = suitOf(x);
+      return cards.some((y) => suitOf(y) === su && rankOf(y) === 'T' && !isBoss(m, y)) && !isBoss(m, x);
+    };
+    const preferred = pool.filter((x) => !unguarded(x) && pts(x) < 10);
+    return lowest(preferred.length ? preferred : pool);
+  }
+
+  const led = suitOf(s.trick[0].card);
+  const wi = winningIndex(s.trick, mode, trump);
+  const winner = s.trick[wi];
+  const last = s.trick.length === 3;
+  const trickPts = s.trick.reduce((n, p) => n + pts(p.card), 0);
+  const partnerWinning = team(winner.seat) === team(seat);
+  const partnerSafe = partnerWinning && (last || !threatened(m, s, winner.seat, winner.card));
+  const keep = (x: Card) => isBoss(m, x) && (!isT(x) || mode === 'hokum');
+
+  if (partnerSafe) {
+    // Feed points to partner, but keep our own winners for later.
+    const feed = cards.filter((x) => !beats(x, winner.card, led, mode, trump) && !keep(x));
+    const pool = feed.length ? feed : cards.filter((x) => !beats(x, winner.card, led, mode, trump));
+    const p = pool.length ? pool : cards;
+    // Don't throw a trump honour on partner's trick when a plain card will do.
+    const plain = p.filter((x) => !isT(x));
+    return (plain.length ? plain : p).sort((a, b) => pts(b) - pts(a) || str(a) - str(b))[0];
+  }
+
+  const winners = cards.filter((x) => beats(x, winner.card, led, mode, trump));
+  if (winners.length) {
+    const byStr = winners.slice().sort((a, b) => str(a) - str(b));
+    if (last) return byStr[0];
+    const safe = byStr.filter((x) => !threatened(m, s, seat, x));
+    if (safe.length) {
+      // Partner's card is at risk or an opponent is winning: take it with the cheapest sure winner.
+      if (!partnerWinning || trickPts + pts(safe[0]) >= 10) return safe[0];
+    } else if (!partnerWinning && trickPts >= 10) {
+      return byStr[0];
+    }
+  }
+  // Can't (or shouldn't) win: give the fewest points, shortening a side suit to create a void.
+  const nonWinners = cards.filter((x) => !beats(x, winner.card, led, mode, trump));
+  const pool = nonWinners.length ? nonWinners : cards;
+  const notKept = pool.filter((x) => !keep(x));
+  const p = notKept.length ? notKept : pool;
+  const plain = p.filter((x) => !isT(x));
+  return lowest(plain.length ? plain : p);
+}
+
 /** Claim Sawa only when it is certain from what this seat can see. */
 export function botSawa(s: BalootState, seat: number): boolean {
   const c = s.contract!;
@@ -115,7 +229,7 @@ export function botSawa(s: BalootState, seat: number): boolean {
 }
 
 /** Rule-legal heuristic Baloot bot. Always returns an action from `legalActions`. */
-export function balootBot(s: BalootState, seat: number): BalootAction {
+export function balootBot(s: BalootState, seat: number, level: BotLevel = 'normal'): BalootAction {
   const legal = balootEngine.legalActions(s, seat);
   if (legal.length === 0) throw new Error(`Bot asked to act for seat ${seat} with no legal actions`);
   switch (s.phase) {
@@ -127,7 +241,8 @@ export function balootBot(s: BalootState, seat: number): BalootAction {
       if (legal.some((a) => a.type === 'declare')) return { type: 'declare' };
       if (legal.some((a) => a.type === 'sawa') && botSawa(s, seat)) return { type: 'sawa' };
       // Bots always play by the rules, even when the table allows cheating.
-      return { type: 'play', card: choosePlay(s, seat, strictPlays(s, seat)) };
+      const choose = level === 'easy' ? choosePlayBasic : choosePlaySmart;
+      return { type: 'play', card: choose(s, seat, strictPlays(s, seat)) };
     }
     default:
       return legal.find((a) => a.type === 'nextRound') ?? legal[0];
