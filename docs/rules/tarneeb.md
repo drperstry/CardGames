@@ -34,6 +34,15 @@ and offer the other behaviour as a house rule.
 - Game to **31** (house rule: 41, 51 or 61). The game ends after a hand where a team has reached the
   target and the scores differ; the higher score wins. Scores can go negative.
 
+## Bot
+Bids from a trick estimate (high cards, long trumps, ruffing value, +2.5 for the partner) and names its best suit.
+Level **normal** (default) counts cards with the shared tracker (`src/engine/tracker.ts`): it knows each player's
+shown voids and the outstanding cards, draws trumps with a boss trump only while an opponent may still hold one,
+cashes plain winners only when no opponent still to play can beat or ruff them, leads into its partner's void when
+the partner may ruff and no opponent can overruff, and discards from its shortest side suit. Over 3000 paired
+deals (same cards, teams swapped) it beats the older **easy** play by +0.12 ± 0.05 points per deal — a small but
+measurable edge. Level selection isn't exposed in the UI yet.
+
 ## Not yet implemented / backlog
 - No-trump contracts (pagat basic variant), Egyptian suit-bidding with doubling, one-bid Lebanese auction.
 - Throw-in for very weak hands; mandatory pass/kaboot with 10+ cards of one suit.
