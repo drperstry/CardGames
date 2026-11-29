@@ -54,10 +54,13 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [x] **Basra (باصرة)** — 2026-11-29 (see `docs/rules/basra.md`): 4 players in partnerships; deal 4+4 floor with jacks/7♦ buried, three hands per deal; match & sum captures (largest set auto-taken, ties by points), jack sweeps, 7♦ komi sweeps with basra on ≤ 10, basra 10, last cards to last capturer, 30 for 27+ cards with 26–26 carry-over, J/A 1 · 2♣ 2 · 10♦ 3, first to 101 (higher wins on a double finish). House rules: target 101/121, komi on/off, jack-on-lone-jack double basra. Bot tracks unseen cards and avoids leaving basra chances (wins 190/200 vs. a naive player). Table UI: floor with capture preview highlighting, capture sweep toward the capturer, BASRA banner + haptic, team piles/basra stars, pack count, per-deal score sheet. 34 tests.
   - [ ] P2 2- and 3-player Basra (registry/lobby need variable seat counts); Lebanese scoring table as a house rule
   - [ ] P3 Let the player choose between different capture sets when it matters
+- [x] **Spades (سبيدز)** — 2026-11-29 (see `docs/rules/spades.md`; pagat + Bicycle agree on the core game): clockwise deal/bid/play, bids 1–13 or Nil, spades can't be led until broken, 10/trick + 1/bag, set −10/trick, Nil ±100 (failed Nil's tricks are bags, don't help partner), 10 bags −100 with carry-over, 500 target (300/200), both over → higher wins, tie plays on. House rules: target, Nil on/off, bag penalty on/off. Bot: tuned trick estimate, Nil bids, covers a Nil partner, attacks an opponent's Nil, ducks to avoid bags, tries to set. Table UI with bid pad (Nil + points), team bid/tricks line, spades-broken note, bags 🎒 in the score chips, per-team deal breakdown. 28 tests.
+  - [ ] P2 Blind Nil (±200 when 100+ behind, two-card exchange); optional −200 loss, 10-for-200 / Boston
+  - [ ] P2 Bot card tracking (reuse the Baloot tracker idea)
 - [ ] **Estimation** — BLOCKED on rules: sources conflict on core rules; see `docs/research/estimation.md` for a proposal the owner should confirm
 - [ ] **Kout Bo 4 / Bo 6** — rules partly unclear (joker leads); see `docs/research/kout.md`. Bo 6 also needs a 6-seat table layout: King of Hearts, Queens, Diamonds, Slaps (Ltoosh), Trix; complex variant
 - [ ] P2 Hand / Hand Saudi (Rummy family), Kout Bo 6
-- [ ] P3 Spades, Hearts, Konkan, Solitaire
+- [ ] P3 Hearts, Konkan, Solitaire
 
 ### Platform
 - [x] Game registry (`src/games/registry.ts`) + table view registry (`src/ui/tables.tsx`); generic lobby (`src/ui/GameLobby.tsx`) and `/table` route — adding a game = engine + bot + table view + 2 registry lines — 2026-11-23
@@ -106,6 +109,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 ---
 
 ## Known issues
+- Spades is played clockwise (next = seat + 3) while the other games go anticlockwise; the shared table/timer code is direction-agnostic, but check on a device that the deal animation and turn glow read naturally.
 - App identifiers in `app.json` (`com.majlis.cards`) and the relay URL in `eas.json` are placeholders — see docs/DEPLOYMENT.md.
 - Local WiFi/Bluetooth are not implemented yet; the lobby shows a note. Online play needs `npm run server` reachable from phones (default `ws://localhost:8787` only works on simulators/web).
 - Basra capture-sweep and basra-banner timing only checked on web; confirm on a device.
@@ -115,6 +119,7 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-29 — Run 15 (Spades):** Sixth game, Spades: rules checked on pagat and Bicycle, engine (first clockwise game in the app), bot tuned on 400 self-play deals, 28 tests, table UI, lobby, home tile, house rules, English + Arabic. Checked at phone size in English and Arabic (web), Android bundle exports. 238 tests.
 - **2026-11-29 — Run 14 (smarter bot + score sheet):** Baloot bot counts cards (voids, outstanding trumps, safe winners) — +11% points over the old bot on identical deals. Match score sheet (النشرة) with per-round bid timeline; own bid shown during bidding. Fixed every modal rendering LTR in Arabic (new `AppModal`), web switches under RTL, Trix waiting-room team tags. Checked at phone size in English and Arabic (web), Android bundle exports. 210 tests.
 - **2026-11-29 — Run 13 (Sawa + waiting room):** Baloot Sawa claim (researched in Arabic sources; exhaustive claim check with memo + node budget, cheap sufficient test first) and Ekka call; bots claim only certain Sawas. Waiting room for host and joiners with seat picking, host swap/kick, protocol `sit`/`started`/`kicked`; loopback close now ordered after in-flight messages. Checked at phone size in English and Arabic (Sawa sheet & summary; two-browser host/guest over the local relay). 203 tests.
 - **2026-11-29 — Run 12 (Basra):** Fifth game, Basra: researched (pagat incl. regional variants, Jawaker), engine, card-counting bot, 34 tests, table UI with capture preview / sweep / basra banner, lobby + home tile, house rules, English + Arabic; checked at phone size in both languages. 185 tests.

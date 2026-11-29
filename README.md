@@ -1,8 +1,8 @@
 # Majlis Cards
 
-Cross-platform (iOS + Android) multiplayer card games — Baloot first, then Tarneeb, Trix, 400, Basra, Hand, Estimation, Kout and more — playable with bots, over local WiFi, Bluetooth, or the internet.
+Cross-platform (iOS + Android) multiplayer card games — Baloot first, then Tarneeb, Trix, 400, Basra, Spades, Hand, Estimation, Kout and more — playable with bots, over local WiFi, Bluetooth, or the internet.
 
-**Guides:** [Setup (development)](docs/SETUP.md) · [Deployment (relay + app stores)](docs/DEPLOYMENT.md) · [Baloot rules](docs/rules/baloot.md) · [400 rules](docs/rules/fourhundred.md) · [Basra rules](docs/rules/basra.md) · [Progress & to-do](PROGRESS.md)
+**Guides:** [Setup (development)](docs/SETUP.md) · [Deployment (relay + app stores)](docs/DEPLOYMENT.md) · [Baloot rules](docs/rules/baloot.md) · [400 rules](docs/rules/fourhundred.md) · [Basra rules](docs/rules/basra.md) · [Spades rules](docs/rules/spades.md) · [Progress & to-do](PROGRESS.md)
 
 ## Stack
 - **Expo SDK 58 / React Native 0.88 / TypeScript**, Expo Router (`src/app`), Reanimated for animation.
