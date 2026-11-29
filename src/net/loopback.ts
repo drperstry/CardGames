@@ -31,7 +31,9 @@ export function createLoopbackPair<A, B>(): [Connection<A, B>, Connection<B, A>]
         if (!open) return;
         open = false;
         closeCbs.forEach((cb) => cb());
-        peer?._closed();
+        // After messages already in flight, like a socket's close frame.
+        const p = peer;
+        if (p) queueMicrotask(() => p._closed());
       },
       _deliver(msg) {
         if (open) msgCbs.forEach((cb) => cb(msg));

@@ -103,6 +103,21 @@ export function startHostedGame() {
   bump();
 }
 
+/** Waiting room: take another chair (open or bot). */
+export function sitAt(seat: number) {
+  active?.client.sit(seat);
+}
+
+/** Host only, before the start: exchange two chairs (arrange partnerships). */
+export function swapSeats(a: number, b: number) {
+  active?.session?.swapSeats(a, b);
+}
+
+/** Host only: remove a player from the table. */
+export function kickSeat(seat: number) {
+  active?.session?.kick(seat);
+}
+
 export function joinOnlineTable(gameId: string, name: string, code: string) {
   leaveTable();
   const url = getRelayUrl();

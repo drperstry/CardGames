@@ -323,3 +323,92 @@ async function waitFor(pred: () => boolean, ms = 3000) {
     await new Promise((r) => setTimeout(r, 10));
   }
 }
+
+describe('waiting room: seats, teams and kicking', () => {
+  it('a player can move to an empty or bot seat before the start, keeping their token', async () => {
+    const { session } = makeSession();
+    session.setBot(3, 'Bot');
+    const a = connect(session, 'Ali').client;
+    const b = connect(session, 'Badr').client;
+    await settle();
+    expect([a.snapshot.seat, b.snapshot.seat]).toEqual([0, 1]);
+    expect(a.snapshot.started).toBe(false);
+    const token = b.snapshot.token;
+    b.sit(2); // partner of Ali
+    await settle();
+    expect(b.snapshot.seat).toBe(2);
+    expect(b.snapshot.token).toBe(token);
+    expect(a.snapshot.seats.map((s) => s.kind)).toEqual(['human', 'open', 'human', 'bot']);
+    b.sit(3); // onto the reserved bot: the bot moves to Badr's old chair
+    await settle();
+    expect(b.snapshot.seat).toBe(3);
+    expect(a.snapshot.seats.map((s) => s.kind)).toEqual(['human', 'open', 'bot', 'human']);
+    b.sit(0); // a human's seat: refused
+    await settle();
+    expect(b.snapshot.seat).toBe(3);
+    expect(a.snapshot.seat).toBe(0);
+  });
+
+  it('the host can swap two players to arrange partnerships; no moves after the start', async () => {
+    const { session } = makeSession();
+    const a = connect(session, 'Ali').client;
+    const b = connect(session, 'Badr').client;
+    const c = connect(session, 'Camil').client;
+    await settle();
+    expect(session.swapSeats(1, 2)).toBe(true);
+    await settle();
+    expect([a.snapshot.seat, b.snapshot.seat, c.snapshot.seat]).toEqual([0, 2, 1]);
+    expect(a.snapshot.seats.map((s) => s.name)).toEqual(['Ali', 'Camil', 'Badr', '']);
+    session.start();
+    await settle();
+    expect(a.snapshot.started).toBe(true);
+    expect(session.swapSeats(0, 1)).toBe(false);
+    c.sit(3);
+    await settle();
+    expect(c.snapshot.seat).toBe(1);
+    // Actions still go to the right seat after a move.
+    const s = session.getState();
+    expect(s.turn).toBe(0);
+    a.act({ type: 'bid', call: 'pass' });
+    await settle();
+    expect(session.getState().bids[0].seat).toBe(0);
+    c.act({ type: 'bid', call: 'pass' });
+    await settle();
+    expect(session.getState().bids[1].seat).toBe(1);
+  });
+
+  it('kick: empties the chair before the start; a bot takes over for good during play', async () => {
+    const { session, scheduler } = makeSession();
+    const a = connect(session, 'Ali').client;
+    const b = connect(session, 'Badr').client;
+    const c = connect(session, 'Camil');
+    await settle();
+    expect(session.kick(1)).toBe(true);
+    await settle();
+    expect(b.snapshot.status).toBe('error');
+    expect(b.snapshot.errorCode).toBe('kicked');
+    expect(a.snapshot.seats[1].kind).toBe('open');
+    expect(session.kick(1)).toBe(false); // nobody there
+
+    session.start();
+    await settle();
+    const token = c.client.snapshot.token!;
+    expect(session.kick(2)).toBe(true);
+    await settle();
+    expect(a.snapshot.seats[2].kind).toBe('bot');
+    // The old token no longer reclaims the seat.
+    const again = connect(session, 'Camil', token).client;
+    await settle();
+    expect(again.snapshot.status).toBe('error');
+    expect(a.snapshot.seats[2].kind).toBe('bot');
+    // The game goes on with bots.
+    for (let i = 0; i < 5 && scheduler.runNext(); i++) await settle();
+  });
+
+  it('rejects malformed sit messages', () => {
+    const { parseClientMsg } = jest.requireActual('../protocol') as typeof import('../protocol');
+    expect(parseClientMsg({ t: 'sit', seat: 1.5 })).toBeNull();
+    expect(parseClientMsg({ t: 'sit' })).toBeNull();
+    expect(parseClientMsg({ t: 'sit', seat: 2 })).toEqual({ t: 'sit', seat: 2 });
+  });
+});

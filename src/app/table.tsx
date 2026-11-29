@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/Text';
 import { getLang, useLang } from '../i18n';
-import { leaveTable, startHostedGame, useTable } from '../net/tableStore';
+import { kickSeat, leaveTable, sitAt, startHostedGame, swapSeats, useTable } from '../net/tableStore';
 import { TABLE_VIEWS } from '../ui/tables';
 import { Avatar, Backdrop, GameButton } from '../ui/kit';
 import type { ReactNode } from 'react';
@@ -37,14 +37,16 @@ export default function TableScreen() {
   if (snap.status === 'error' || snap.status === 'closed') {
     return (
       <Center>
-        <Text style={styles.dim}>{snap.error ?? t('connectionClosed')}</Text>
+        <Text style={styles.dim}>{snap.errorCode === 'kicked' ? t('kickedOut') : (snap.error ?? t('connectionClosed'))}</Text>
         <Btn label={t('backHome')} onPress={leave} />
       </Center>
     );
   }
 
-  // Host waiting room before the game starts.
-  if (table.kind === 'host' && !table.started) {
+  // Waiting room before the game starts (host, and players who joined).
+  const isHost = table.kind === 'host';
+  if ((isHost && !table.started) || (table.kind === 'join' && !snap.started && snap.seat !== null)) {
+    const me = snap.seat ?? 0;
     return (
       <Center>
         {table.roomCode ? (
@@ -59,22 +61,37 @@ export default function TableScreen() {
         )}
         <View style={styles.seats}>
           {seats.map((s) => {
-            const mine = s.seat % 2 === (snap.seat ?? 0) % 2;
+            const mine = s.seat % 2 === me % 2;
+            const isMe = s.seat === me;
+            const human = s.kind === 'human';
             return (
-              <View key={s.seat} style={styles.seatRow}>
-                <Avatar seat={s.seat} name={s.name} bot={s.kind !== 'human'} size={34} />
-                <Text style={[styles.seatLine, s.kind !== 'human' && { color: colors.textDim }]} numberOfLines={1}>
-                  {s.kind === 'human' ? s.name : t('waitingSeat')}
+              <SeatRow key={s.seat} highlight={isMe} onPress={human ? undefined : () => sitAt(s.seat)} label={`${t('sitHere')} ${s.seat + 1}`}>
+                <Avatar seat={s.seat} name={s.name} bot={!human} size={34} />
+                <Text style={[styles.seatLine, !human && { color: colors.textDim }]} numberOfLines={1}>
+                  {human ? s.name : t('openSeat')}
+                  {isMe ? ` · ${t('you')}` : ''}
                 </Text>
+                {!human ? <Text style={styles.sitHint}>{t('sitHere')}</Text> : null}
+                {isHost && human && !isMe ? (
+                  <>
+                    <Pressable onPress={() => swapSeats(me, s.seat)} style={styles.seatAction} accessibilityRole="button" accessibilityLabel={`${t('swapWithMe')} ${s.name}`}>
+                      <Text style={styles.seatActionText}>⇄</Text>
+                    </Pressable>
+                    <Pressable onPress={() => kickSeat(s.seat)} style={[styles.seatAction, styles.kick]} accessibilityRole="button" accessibilityLabel={`${t('kick')} ${s.name}`}>
+                      <Text style={styles.seatActionText}>✕</Text>
+                    </Pressable>
+                  </>
+                ) : null}
                 <View style={[styles.teamTag, { backgroundColor: mine ? colors.us : colors.them }]}>
                   <Text style={styles.teamTagText}>{mine ? t('us') : t('them')}</Text>
                 </View>
-              </View>
+              </SeatRow>
             );
           })}
         </View>
+        <Text style={styles.dim}>{t('seatHelp')}</Text>
         <Text style={styles.dim}>{t('emptySeatsBots')}</Text>
-        <Btn label={t('start')} onPress={startHostedGame} />
+        {isHost ? <Btn label={t('start')} onPress={startHostedGame} /> : <Text style={styles.dim}>{t('waitingForHost')}</Text>}
         <Btn label={t('leave')} onPress={leave} secondary />
       </Center>
     );
@@ -124,6 +141,16 @@ export default function TableScreen() {
   );
 }
 
+/** A waiting-room row; open seats are buttons ("sit here"), occupied ones are plain rows. */
+function SeatRow({ children, highlight, onPress, label }: { children: ReactNode; highlight: boolean; onPress?: () => void; label: string }) {
+  if (!onPress) return <View style={[styles.seatRow, highlight && styles.seatRowMe]}>{children}</View>;
+  return (
+    <Pressable style={({ pressed }) => [styles.seatRow, pressed && { opacity: 0.7 }]} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      {children}
+    </Pressable>
+  );
+}
+
 function Center({ children }: { children: ReactNode }) {
   return (
     <Backdrop>
@@ -145,7 +172,12 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
   dim: { color: colors.textDim, fontSize: 15, textAlign: 'center' },
   code: { color: colors.gold, fontSize: 46, fontWeight: '900', letterSpacing: 8 },
-  seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, paddingHorizontal: 6, borderRadius: radius.md },
+  seatRowMe: { backgroundColor: 'rgba(255,255,255,0.06)' },
+  sitHint: { color: colors.goldSoft, fontSize: 12, fontWeight: '700' },
+  seatAction: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center' },
+  kick: { backgroundColor: 'rgba(224, 90, 79, 0.85)' },
+  seatActionText: { color: colors.text, fontWeight: '800', fontSize: 14 },
   teamTag: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 1 },
   teamTagText: { color: colors.ink, fontSize: 11, fontWeight: '800' },
   seats: { backgroundColor: colors.panel, borderRadius: radius.md, padding: 14, minWidth: 240, gap: 6 },

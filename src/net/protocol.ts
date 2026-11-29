@@ -19,6 +19,8 @@ export interface SeatInfo {
 export type ClientMsg =
   | { t: 'hello'; v: number; name: string; token?: string; preferredSeat?: number }
   | { t: 'action'; action: unknown; seq: number }
+  /** Before the game starts: move to another seat (an open or bot seat). */
+  | { t: 'sit'; seat: number }
   | { t: 'chat'; text: string }
   | { t: 'emote'; id: string }
   | { t: 'ping'; at: number };
@@ -27,9 +29,10 @@ export type HostMsg =
   /** `rules`: the match settings chosen by the host, shown read-only to everyone at the table. */
   | { t: 'welcome'; seat: number; token: string; gameId: string; rules?: MatchRules }
   /** `turnMs`: time left (ms) before the host auto-plays for the pending human seat(s); absent = no timer. */
-  | { t: 'state'; seq: number; view: unknown; pending: number[]; seats: SeatInfo[]; turnMs?: number; turnTotalMs?: number; timedOut?: number }
+  /** `started`: false while the host is still in the waiting room (absent from older hosts = started). */
+  | { t: 'state'; seq: number; view: unknown; pending: number[]; seats: SeatInfo[]; turnMs?: number; turnTotalMs?: number; timedOut?: number; started?: boolean }
   | { t: 'rejected'; seq: number; reason: string }
-  | { t: 'error'; code: 'version' | 'full' | 'bad-message'; message: string }
+  | { t: 'error'; code: 'version' | 'full' | 'bad-message' | 'kicked'; message: string }
   | { t: 'chat'; seat: number; text: string }
   | { t: 'emote'; seat: number; id: string }
   | { t: 'pong'; at: number };
@@ -72,6 +75,9 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     case 'action':
       if (typeof o.seq !== 'number' || o.action === undefined) return null;
       return { t: 'action', action: o.action, seq: o.seq };
+    case 'sit':
+      if (typeof o.seat !== 'number' || !Number.isInteger(o.seat)) return null;
+      return { t: 'sit', seat: o.seat };
     case 'chat':
       if (typeof o.text !== 'string') return null;
       return { t: 'chat', text: o.text.slice(0, MAX_CHAT) };

@@ -23,6 +23,10 @@ export interface TableSnapshot<View> {
   rules: MatchRules | null;
   /** Local time when the host last played a move for us because our clock ran out. */
   timedOutAt: number | null;
+  /** False while the host is still in the waiting room. */
+  started: boolean;
+  /** Machine-readable reason for `status: 'error'` (e.g. 'kicked'). */
+  errorCode: string | null;
 }
 
 export interface TableClientOptions {
@@ -63,6 +67,8 @@ export class TableClient<View, Action> {
     turnTotalMs: null,
     rules: null,
     timedOutAt: null,
+    started: true,
+    errorCode: null,
   };
   private listeners = new Set<(s: TableSnapshot<View>) => void>();
   private seq = 0;
@@ -104,9 +110,10 @@ export class TableClient<View, Action> {
             turnEndsAt: m.turnMs !== undefined ? this.now() + m.turnMs : null,
             turnTotalMs: m.turnTotalMs ?? null,
             ...(m.timedOut !== undefined && m.timedOut === this.snap.seat ? { timedOutAt: this.now() } : {}),
+            started: m.started ?? true,
           });
         case 'error':
-          return this.set({ status: 'error', error: m.message });
+          return this.set({ status: 'error', error: m.message, errorCode: m.code });
         case 'chat':
           return this.set({ chat: [...this.snap.chat, { seat: m.seat, text: m.text, at: this.now() }].slice(-50) });
         case 'emote':
@@ -159,6 +166,11 @@ export class TableClient<View, Action> {
 
   act(action: Action) {
     this.conn.send({ t: 'action', action, seq: ++this.seq });
+  }
+
+  /** Waiting room: move to another (open or bot) seat. */
+  sit(seat: number) {
+    this.conn.send({ t: 'sit', seat });
   }
 
   chat(text: string) {

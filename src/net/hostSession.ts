@@ -107,8 +107,9 @@ export class HostSession<State, Action, View, Config = unknown> {
 
   /** Attach a new peer (loopback, LAN socket, relay client, BLE link...). */
   attach(conn: HostSideConnection) {
-    let seat = -1;
     conn.onMessage((raw) => {
+      // Looked up per message: a player can change seats in the waiting room.
+      let seat = this.seatOf(conn);
       const msg = parseClientMsg(raw);
       if (!msg) return conn.send({ t: 'error', code: 'bad-message', message: 'Malformed message' });
       if (msg.t === 'hello') {
@@ -121,7 +122,7 @@ export class HostSession<State, Action, View, Config = unknown> {
           conn.send({ t: 'error', code: 'full', message: 'Table is full' });
           return conn.close();
         }
-        conn.send({ t: 'welcome', seat, token: this.seats[seat].token!, gameId: this.engine.id, ...(this.opts.rules ? { rules: this.opts.rules } : {}) });
+        this.welcome(seat);
         this.broadcast();
         this.scheduleBots();
         return;
@@ -130,6 +131,9 @@ export class HostSession<State, Action, View, Config = unknown> {
       switch (msg.t) {
         case 'action':
           return this.handleAction(seat, msg.action as Action, msg.seq, conn);
+        case 'sit':
+          if (msg.seat >= 0 && msg.seat < this.seats.length && this.seats[msg.seat].kind !== 'human') this.swapSeats(seat, msg.seat);
+          return;
         case 'chat':
           return this.broadcastRaw({ t: 'chat', seat, text: msg.text });
         case 'emote':
@@ -139,12 +143,55 @@ export class HostSession<State, Action, View, Config = unknown> {
       }
     });
     conn.onClose(() => {
-      if (seat >= 0 && this.seats[seat].conn === conn) {
+      const seat = this.seatOf(conn);
+      if (seat >= 0) {
         this.seats[seat].conn = undefined;
         this.broadcast();
         this.scheduleBots();
       }
     });
+  }
+
+  get isStarted() {
+    return this.started;
+  }
+
+  private seatOf(conn: HostSideConnection) {
+    return this.seats.findIndex((s) => s.conn === conn);
+  }
+
+  private welcome(seat: number) {
+    const s = this.seats[seat];
+    s.conn?.send({ t: 'welcome', seat, token: s.token!, gameId: this.engine.id, ...(this.opts.rules ? { rules: this.opts.rules } : {}) });
+  }
+
+  /**
+   * Waiting room only: exchange two seats (players, bots or empty chairs) — how
+   * the host arranges partnerships. Moved players are told their new seat.
+   */
+  swapSeats(a: number, b: number): boolean {
+    const n = this.seats.length;
+    if (this.started || a === b || a < 0 || b < 0 || a >= n || b >= n) return false;
+    [this.seats[a], this.seats[b]] = [this.seats[b], this.seats[a]];
+    for (const i of [a, b]) if (this.seats[i].conn) this.welcome(i);
+    this.broadcast();
+    return true;
+  }
+
+  /**
+   * Remove a player. Before the game the chair becomes empty; during the game a
+   * bot takes over for good (the player's token no longer reclaims the seat).
+   */
+  kick(seat: number): boolean {
+    const s = this.seats[seat];
+    if (!s || s.kind !== 'human') return false;
+    const conn = s.conn;
+    this.seats[seat] = this.started ? { name: s.name, kind: 'bot' } : { name: '', kind: 'open' };
+    conn?.send({ t: 'error', code: 'kicked', message: 'Removed by the host' });
+    conn?.close();
+    this.broadcast();
+    this.scheduleBots();
+    return true;
   }
 
   /** Begin play: open seats become bots. */
@@ -254,6 +301,7 @@ export class HostSession<State, Action, View, Config = unknown> {
       seats: this.seatInfo(),
       ...(this.turnDeadline !== null ? { turnMs: Math.max(0, this.turnDeadline - now), turnTotalMs: this.opts.turnTimeoutMs } : {}),
       ...(this.timedOutSeat !== null ? { timedOut: this.timedOutSeat } : {}),
+      started: this.started,
     });
   }
 
