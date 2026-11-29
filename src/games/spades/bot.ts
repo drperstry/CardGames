@@ -133,12 +133,35 @@ function choosePlay(s: SpadesState, seat: number): Card {
   return cheapest(cards);
 }
 
+/** Behind by this much, a bot gambles on Blind Nil (it needs a big swing to catch up). */
+export const BOT_BLIND_NIL_DEFICIT = 200;
+
+/**
+ * Blind Nil exchange. The bidder gives away its two most dangerous cards (high spades first);
+ * the partner sends back its two lowest non-spades, which are the easiest cards to duck with.
+ */
+export function chooseExchange(s: SpadesState, seat: number): Card[] {
+  const hand = s.hands[seat];
+  if (s.exchange!.stage === 'give') return hand.slice().sort((a, b) => cost(b) - cost(a)).slice(0, 2);
+  const given = s.exchange!.given;
+  const pool = hand.filter((c) => !given.includes(c));
+  return (pool.length >= 2 ? pool : hand).slice().sort((a, b) => cost(a) - cost(b)).slice(0, 2);
+}
+
 export function spadesBot(s: SpadesState, seat: number): SpadesAction {
   const legal = spadesEngine.legalActions(s, seat);
   if (!legal.length) throw new Error(`Bot has no legal action for seat ${seat}`);
   switch (s.phase) {
-    case 'bidding':
+    case 'bidding': {
+      if (!s.looked[seat]) {
+        const deficit = s.scores[1 - team(seat)] - s.scores[team(seat)];
+        const canBlind = legal.some((a) => a.type === 'blindNil');
+        return canBlind && deficit >= BOT_BLIND_NIL_DEFICIT ? { type: 'blindNil' } : { type: 'look' };
+      }
       return chooseBid(s, seat);
+    }
+    case 'exchange':
+      return { type: 'exchange', cards: chooseExchange(s, seat) };
     case 'playing':
       return { type: 'play', card: choosePlay(s, seat) };
     default:
@@ -148,6 +171,6 @@ export function spadesBot(s: SpadesState, seat: number): SpadesAction {
 
 export function spadesBotDelay(s: SpadesState): number {
   if (s.phase === 'roundOver') return 2500;
-  if (s.phase === 'bidding') return 800;
+  if (s.phase === 'bidding' || s.phase === 'exchange') return 800;
   return 550 + (s.trick.length === 3 ? 350 : 0);
 }

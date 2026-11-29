@@ -135,6 +135,7 @@ const RULE_LABELS: Record<string, StringKey> = {
   jackDoubleBasra: 'ruleJackDouble',
   allowNil: 'ruleNil',
   bagPenalty: 'ruleBags',
+  blindNil: 'ruleBlindNil',
   noPointsFirstTrick: 'rulePointsFirst',
   queenBreaksHearts: 'ruleQueenBreaks',
   moon: 'ruleMoon',

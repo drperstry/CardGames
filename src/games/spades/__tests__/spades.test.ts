@@ -298,6 +298,108 @@ describe('bot', () => {
   });
 
   it('the default config is the standard game', () => {
-    expect(D).toEqual({ targetScore: 500, allowNil: true, bagPenalty: true });
+    expect(D).toEqual({ targetScore: 500, allowNil: true, bagPenalty: true, blindNil: false });
+  });
+});
+
+describe('Blind Nil (house rule)', () => {
+  /** A fresh deal where team 1 (seats 1 & 3) trails by `deficit`. */
+  const behind = (deficit: number, cfg: Partial<SpadesConfig> = {}, seed = 7): SpadesState => {
+    const s0 = fresh(seed, { blindNil: true, ...cfg });
+    const s = { ...s0, scores: [deficit, 0] as [number, number], round: 1 };
+    // Re-deal with the new scores so the face-down rule is evaluated.
+    return E.apply({ ...s, phase: 'roundOver', turn: 1, dealer: 2 }, 1, { type: 'nextRound' });
+  };
+
+  it('only a side 100+ behind starts face down, and only with the house rule on', () => {
+    const s = behind(100);
+    expect(s.looked).toEqual([true, false, true, false]);
+    expect(behind(99).looked).toEqual([true, true, true, true]);
+    expect(behind(300, { blindNil: false }).looked).toEqual([true, true, true, true]);
+    expect(behind(300, { allowNil: false }).looked).toEqual([true, true, true, true]);
+    expect(D.blindNil).toBe(false);
+  });
+
+  it('a face-down player sees no cards and may only bid Blind Nil or look', () => {
+    let s = behind(150);
+    // Dealer is seat 1, so seat 0 opens, then seat 3.
+    expect(s.turn).toBe(0);
+    s = act(s, bid(4));
+    expect(s.turn).toBe(3);
+    const v = E.view(s, 3);
+    expect(v.hand).toEqual([]);
+    expect(v.handHidden).toBe(true);
+    expect(v.handCounts[3]).toBe(13);
+    expect(E.legalActions(s, 3)).toEqual([{ type: 'blindNil' }, { type: 'look' }]);
+    expect(() => act(s, bid(3))).toThrow(IllegalActionError);
+    s = act(s, { type: 'look' });
+    expect(s.turn).toBe(3);
+    expect(E.view(s, 3).hand).toHaveLength(13);
+    expect(E.legalActions(s, 3)).toContainEqual(bid(0));
+    expect(E.legalActions(s, 3)).not.toContainEqual({ type: 'blindNil' });
+  });
+
+  it('no Blind Double Nil: the partner of a Blind Nil bidder must look', () => {
+    let s = behind(150);
+    s = act(s, bid(4)); // seat 0
+    s = act(s, { type: 'blindNil' }); // seat 3
+    expect(s.bids[3]).toBe(0);
+    expect(s.blind[3]).toBe(true);
+    s = act(s, bid(4)); // seat 2
+    expect(s.turn).toBe(1);
+    expect(E.legalActions(s, 1)).toEqual([{ type: 'look' }]);
+  });
+
+  it('after bidding, the bidder gives two cards to partner, who returns two; then the normal lead', () => {
+    let s = behind(150);
+    s = act(s, bid(4));
+    s = act(s, { type: 'blindNil' });
+    s = act(s, bid(4));
+    s = act(s, { type: 'look' });
+    s = act(s, bid(3)); // dealer (seat 1) bids last
+    expect(s.phase).toBe('exchange');
+    expect(s.turn).toBe(3);
+    const give = s.hands[3].slice(0, 2);
+    expect(() => act(s, { type: 'exchange', cards: [give[0]] })).toThrow(IllegalActionError);
+    expect(() => act(s, { type: 'exchange', cards: [give[0], give[0]] })).toThrow(IllegalActionError);
+    expect(() => act(s, { type: 'exchange', cards: [give[0], s.hands[0][0]] })).toThrow(IllegalActionError);
+    s = act(s, { type: 'exchange', cards: [give[1], give[0]] }); // any order
+    expect(s.turn).toBe(1);
+    expect(s.hands[3]).toHaveLength(11);
+    expect(s.hands[1]).toHaveLength(15);
+    expect(s.hands[1]).toEqual(expect.arrayContaining(give));
+    // The opponents don't see what was passed; the partners do.
+    expect(E.view(s, 0).exchange!.given).toBeNull();
+    expect(E.view(s, 1).exchange!.given).toEqual([give[1], give[0]]);
+    const back = s.hands[1].slice(0, 2);
+    s = act(s, { type: 'exchange', cards: back });
+    expect(s.phase).toBe('playing');
+    expect(s.hands.map((h) => h.length)).toEqual([13, 13, 13, 13]);
+    expect(new Set(s.hands.flat()).size).toBe(52);
+    expect(s.turn).toBe(nextSeat(s.dealer));
+    expect(E.view(s, 3).exchange!.returned).toEqual(back);
+  });
+
+  it('scores ±200 and a failed Blind Nil’s tricks are bags', () => {
+    const made = scoreTeam([1, 3], [0, 0, 0, 4], [0, 0, 0, 5], 0, 0, D, [false, true, false, false]);
+    expect(made.nils).toEqual([{ seat: 1, made: true, points: 200, blind: true }]);
+    expect(made.total).toBe(200 + 40 + 1);
+    const failed = scoreTeam([1, 3], [0, 0, 0, 4], [0, 2, 0, 4], 0, 0, D, [false, true, false, false]);
+    expect(failed.nils[0].points).toBe(-200);
+    expect(failed.bags).toBe(2);
+    expect(failed.total).toBe(-200 + 40 + 2);
+  });
+
+  it('bots gamble on Blind Nil only when far behind, and full deals keep every card accounted for', () => {
+    for (const deficit of [120, 250]) {
+      let s = behind(deficit, {}, 11);
+      let guard = 0;
+      while (s.phase !== 'roundOver' && s.phase !== 'gameOver' && guard++ < 200) s = act(s, spadesBot(s, s.turn));
+      expect(['roundOver', 'gameOver']).toContain(s.phase);
+      expect(s.blind.some((b) => b)).toBe(deficit >= 200);
+      expect(s.tricks).toHaveLength(13);
+      const r = s.lastRound!;
+      if (deficit >= 200) expect(r.teams[1].nils.some((n) => n.blind)).toBe(true);
+    }
   });
 });

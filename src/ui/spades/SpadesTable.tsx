@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rankOf, RANKS, suitOf, type Card, type Suit } from '../../engine/cards';
-import { partner, team, type SpadesAction, type SpadesView, type TeamRoundResult } from '../../games/spades/engine';
-import { t, useLang } from '../../i18n';
+import { EXCHANGE_COUNT, partner, team, type SpadesAction, type SpadesView, type TeamRoundResult } from '../../games/spades/engine';
+import { t, tf, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
@@ -21,7 +21,7 @@ export interface SpadesTableProps {
   onLeave: () => void;
 }
 
-const bidLabel = (b: number) => (b === 0 ? t('spNil') : String(b));
+const bidLabel = (b: number, blind = false) => (b === 0 ? t(blind ? 'spBlindNil' : 'spNil') : String(b));
 /** Sum of a team's non-Nil bids so far. */
 const teamBid = (bids: (number | null)[], tm: number) => [tm, tm + 2].reduce((a, s) => a + (bids[s] ?? 0), 0);
 
@@ -34,19 +34,27 @@ export function SpadesTable({ view, seats, onAction, onLeave }: SpadesTableProps
   const myTurn = view.turn === me && view.legal.length > 0;
   const trick = useLingeringTrick(view);
   const myTeam = team(me);
+  const myExchange = view.phase === 'exchange' && view.turn === me;
+  // The exchange selection belongs to one deal and one stage.
+  const stageKey = `${view.round}:${view.exchange?.stage ?? ''}`;
+  const [pick, setPick] = useState<{ key: string; cards: Card[] }>({ key: stageKey, cards: [] });
+  const picked = pick.key === stageKey && myExchange ? pick.cards : [];
+  const togglePick = (c: Card) =>
+    setPick({ key: stageKey, cards: picked.includes(c) ? picked.filter((x) => x !== c) : picked.length < EXCHANGE_COUNT ? [...picked, c] : picked });
 
   const wasMyTurn = useRef(false);
   useEffect(() => {
-    if (myTurn && !wasMyTurn.current) Haptics.selectionAsync().catch(() => {});
-    wasMyTurn.current = myTurn;
-  }, [myTurn]);
+    const now = myTurn || myExchange;
+    if (now && !wasMyTurn.current) Haptics.selectionAsync().catch(() => {});
+    wasMyTurn.current = now;
+  }, [myTurn, myExchange]);
 
   /** Bid bubble while bidding; "won/bid" while playing. */
   const bubble = (seat: number): string | null => {
     const b = view.bids[seat];
     if (b === null) return null;
-    if (view.phase === 'playing') return b === 0 ? `${t('spNil')} · ${view.seatTricks[seat]}` : `${view.seatTricks[seat]}/${b}`;
-    return view.phase === 'bidding' ? bidLabel(b) : null;
+    if (view.phase === 'playing') return b === 0 ? `${bidLabel(0, view.blind[seat])} · ${view.seatTricks[seat]}` : `${view.seatTricks[seat]}/${b}`;
+    return view.phase === 'bidding' || view.phase === 'exchange' ? bidLabel(b, view.blind[seat]) : null;
   };
   const myBid = view.bids[me];
 
@@ -74,7 +82,7 @@ export function SpadesTable({ view, seats, onAction, onLeave }: SpadesTableProps
               pos={rel(seat)}
               info={seats[seat]}
               count={view.handCounts[seat]}
-              isTurn={view.turn === seat && (view.phase === 'bidding' || view.phase === 'playing')}
+              isTurn={view.turn === seat && (view.phase === 'bidding' || view.phase === 'exchange' || view.phase === 'playing')}
               isDealer={view.dealer === seat}
               lastBid={bubble(seat)}
               shownCards={null}
@@ -83,15 +91,15 @@ export function SpadesTable({ view, seats, onAction, onLeave }: SpadesTableProps
           );
         })}
         <View style={styles.center} pointerEvents="none">
-          {view.phase === 'bidding' ? (
+          {view.phase === 'bidding' || view.phase === 'exchange' ? (
             <Animated.View entering={ZoomIn} style={styles.biddingBox}>
-              <Text style={styles.biddingTitle}>{t('bidding')}</Text>
+              <Text style={styles.biddingTitle}>{view.phase === 'exchange' ? t('spBlindNil') : t('bidding')}</Text>
               <Text style={styles.biddingHigh}>
                 <Text style={{ color: colors.us }}>{teamBid(view.bids, myTeam)}</Text>
                 <Text style={styles.biddingNeed}> · </Text>
                 <Text style={{ color: colors.them }}>{teamBid(view.bids, 1 - myTeam)}</Text>
               </Text>
-              <Text style={styles.trumpNote}>{t('spSpadesTrump')}</Text>
+              <Text style={styles.trumpNote}>{view.handHidden && view.turn === me ? t('spBlindPrompt') : t('spSpadesTrump')}</Text>
             </Animated.View>
           ) : (
             <TrickArea
@@ -107,13 +115,13 @@ export function SpadesTable({ view, seats, onAction, onLeave }: SpadesTableProps
       {myBid !== null && view.phase === 'playing' ? (
         <View style={styles.myBid}>
           <Text style={[styles.myBidText, myBid > 0 && teamTricks(view, myTeam) >= teamBid(view.bids, myTeam) && { color: colors.us }, myBid === 0 && view.seatTricks[me] > 0 && { color: colors.danger }]}>
-            {myBid === 0 ? `${t('spNil')} · ${t('tricks')} ${view.seatTricks[me]}` : `${t('spTeamBid')} ${teamBid(view.bids, myTeam)} · ${t('tricks')} ${teamTricks(view, myTeam)}`}
+            {myBid === 0 ? `${bidLabel(0, view.blind[me])} · ${t('tricks')} ${view.seatTricks[me]}` : `${t('spTeamBid')} ${teamBid(view.bids, myTeam)} · ${t('tricks')} ${teamTricks(view, myTeam)}`}
           </Text>
           <Text style={styles.brokenNote}>{view.spadesBroken ? `♠ ${t('spBroken')}` : t('spNotBroken')}</Text>
         </View>
       ) : null}
-      <Actions view={view} myTurn={myTurn} onAction={onAction} seats={seats} />
-      <Hand view={view} myTurn={myTurn} onAction={onAction} />
+      <Actions view={view} myTurn={myTurn} onAction={onAction} seats={seats} picked={picked} />
+      <Hand view={view} myTurn={myTurn} onAction={onAction} picked={picked} onPick={myExchange ? togglePick : null} />
       <Summary view={view} me={me} onAction={onAction} onLeave={onLeave} seats={seats} />
     </Backdrop>
   );
@@ -139,8 +147,42 @@ function TeamScore({ label, color, score, bags, showBags, target }: { label: str
   );
 }
 
-function Actions({ view, myTurn, onAction, seats }: { view: SpadesView; myTurn: boolean; onAction: (a: SpadesAction) => void; seats: SeatInfo[] }) {
+function Actions({
+  view,
+  myTurn,
+  onAction,
+  seats,
+  picked,
+}: {
+  view: SpadesView;
+  myTurn: boolean;
+  onAction: (a: SpadesAction) => void;
+  seats: SeatInfo[];
+  picked: Card[];
+}) {
   if (view.phase === 'roundOver' || view.phase === 'gameOver') return <View style={styles.actions} />;
+  if (view.phase === 'exchange') {
+    const ex = view.exchange!;
+    if (view.turn !== view.seat) {
+      return (
+        <View style={styles.actions}>
+          <Text style={styles.waitText}>{tf('spExchangeWait', { name: seats[view.turn]?.name ?? '' })}</Text>
+        </View>
+      );
+    }
+    return (
+      <Animated.View entering={FadeIn} style={styles.actions}>
+        <Text style={styles.turnText}>{t(ex.stage === 'give' ? 'spGiveTitle' : 'spReturnTitle')}</Text>
+        <GameButton
+          label={picked.length === EXCHANGE_COUNT ? t('spExchangeBtn') : tf('spExchangePicked', { n: picked.length })}
+          onPress={() => onAction({ type: 'exchange', cards: picked })}
+          disabled={picked.length !== EXCHANGE_COUNT}
+          size="md"
+          style={{ marginTop: 6 }}
+        />
+      </Animated.View>
+    );
+  }
   if (!myTurn || view.phase === 'playing') {
     return (
       <View style={styles.actions}>
@@ -152,6 +194,16 @@ function Actions({ view, myTurn, onAction, seats }: { view: SpadesView; myTurn: 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onAction(a);
   };
+  if (view.handHidden) {
+    return (
+      <Animated.View entering={FadeIn} style={styles.actions}>
+        <View style={styles.blindRow}>
+          {view.legal.some((a) => a.type === 'blindNil') ? <GameButton label={t('spBlindBtn')} onPress={() => tap({ type: 'blindNil' })} size="md" variant="danger" /> : null}
+          <GameButton label={t('spLookBtn')} onPress={() => tap({ type: 'look' })} size="md" />
+        </View>
+      </Animated.View>
+    );
+  }
   return (
     <Animated.View entering={FadeIn} style={styles.actions}>
       <Text style={styles.turnText}>{t('spYourBid')}</Text>
@@ -183,46 +235,83 @@ function sortHand(hand: Card[]): Card[] {
     .sort((a, b) => order.indexOf(suitOf(a)) - order.indexOf(suitOf(b)) || RANKS.indexOf(rankOf(b)) - RANKS.indexOf(rankOf(a)));
 }
 
-function Hand({ view, myTurn, onAction }: { view: SpadesView; myTurn: boolean; onAction: (a: SpadesAction) => void }) {
+function Hand({
+  view,
+  myTurn,
+  onAction,
+  picked,
+  onPick,
+}: {
+  view: SpadesView;
+  myTurn: boolean;
+  onAction: (a: SpadesAction) => void;
+  picked: Card[];
+  onPick: ((c: Card) => void) | null;
+}) {
   const { width } = useWindowDimensions();
-  const [picked, setPicked] = useState<Card | null>(null);
+  const [sel, setSel] = useState<Card | null>(null);
   const playable = useMemo(() => new Set(view.legal.flatMap((a) => (a.type === 'play' ? [a.card] : []))), [view.legal]);
   const hand = useMemo(() => sortHand(view.hand), [view.hand]);
-  const selected = picked && view.phase === 'playing' && view.hand.includes(picked) ? picked : null;
-  const n = Math.max(hand.length, 1);
+  const selected = sel && view.phase === 'playing' && view.hand.includes(sel) ? sel : null;
+  const n = Math.max(hand.length, view.handHidden ? view.handCounts[view.seat] : 1, 1);
   const step = 0.5;
   const cardW = Math.min(72, (width - 20) / (n * step + (1 - step)));
+  // Cards the Blind Nil exchange brought in, marked until the first trick is complete.
+  const ex = view.exchange;
+  const gotCards = ex && view.tricksWon[0] + view.tricksWon[1] === 0 ? (view.seat === ex.bidder ? ex.returned : ex.given) ?? [] : [];
+  if (view.handHidden) {
+    return (
+      <View style={styles.handWrap}>
+        <View style={styles.hand}>
+          {Array.from({ length: view.handCounts[view.seat] }, (_, i) => (
+            <PlayingCard key={i} width={cardW} dealDelay={i * 45} style={{ marginLeft: i ? -cardW * (1 - step) : 0 }} accessibilityLabel={t('spBlindNil')} />
+          ))}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.handWrap}>
       {selected ? <Text style={styles.hint}>{t('tapAgain')}</Text> : null}
+      {!selected && gotCards.some((c) => view.hand.includes(c)) ? <Text style={styles.hint}>{t('spExchangeGot')}</Text> : null}
       <View style={styles.hand}>
         {hand.map((c, i) => {
           const canPlay = myTurn && playable.has(c);
           return (
+            <View key={c} style={{ marginLeft: i ? -cardW * (1 - step) : 0 }}>
             <PlayingCard
-              key={c}
               card={c}
               dealDelay={i * 45}
               width={cardW}
-              selected={selected === c}
+              selected={onPick ? picked.includes(c) : selected === c}
               disabled={myTurn && view.phase === 'playing' && !canPlay}
-              style={{ marginLeft: i ? -cardW * (1 - step) : 0 }}
               onPress={
-                view.phase === 'playing'
+                onPick
+                  ? () => {
+                      Haptics.selectionAsync().catch(() => {});
+                      onPick(c);
+                    }
+                  : view.phase === 'playing'
                   ? () => {
                       if (!canPlay) return;
                       if (selected === c) {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
                         onAction({ type: 'play', card: c });
-                        setPicked(null);
+                        setSel(null);
                       } else {
                         Haptics.selectionAsync().catch(() => {});
-                        setPicked(c);
+                        setSel(c);
                       }
                     }
                   : undefined
               }
             />
+              {gotCards.includes(c) ? (
+                <View style={styles.newDot} pointerEvents="none">
+                  <Text style={styles.newDotText}>★</Text>
+                </View>
+              ) : null}
+            </View>
           );
         })}
       </View>
@@ -269,7 +358,7 @@ function Summary({
               <Text style={[styles.cell, styles.nameCell, { color: team(seat) === myTeam ? colors.us : colors.them }]} numberOfLines={1}>
                 {seats[seat]?.name ?? ''}
               </Text>
-              <Text style={styles.cell}>{bidLabel(r.bids[seat])}</Text>
+              <Text style={styles.cell}>{bidLabel(r.bids[seat], r.teams[team(seat)].nils.some((x) => x.seat === seat && x.blind))}</Text>
               <Text style={styles.cell}>{r.tricks[seat]}</Text>
             </View>
           ))}
@@ -308,7 +397,7 @@ function TeamLines({ label, color, res, seats }: { label: string; color: string;
       {res.contract > 0
         ? line(`${t('spContract')} ${res.contractTricks}/${res.contract} · ${res.made ? t('spMade') : t('spSet')}`, res.contractPoints, res.made ? colors.us : colors.danger)
         : null}
-      {res.nils.map((n) => line(`${seats[n.seat]?.name ?? ''}: ${n.made ? t('spNilMade') : t('spNilFailed')}`, n.points, n.made ? colors.us : colors.danger))}
+      {res.nils.map((n) => line(`${seats[n.seat]?.name ?? ''}: ${t(n.blind ? (n.made ? 'spBlindNilMade' : 'spBlindNilFailed') : n.made ? 'spNilMade' : 'spNilFailed')}`, n.points, n.made ? colors.us : colors.danger))}
       {res.bags ? line(`${t('spBags')} ${res.bags}`, res.bags) : null}
       {res.bagPenalty ? line(t('spBagPenalty'), res.bagPenalty, colors.danger) : null}
       <View style={[styles.lineRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder, marginTop: 4, paddingTop: 6 }]}>
@@ -371,6 +460,9 @@ const styles = StyleSheet.create({
   big: { fontSize: 18, fontWeight: '900', color: colors.goldSoft },
   bagsText: { color: colors.textDim, fontSize: 11, fontWeight: '700' },
   nilBtn: { backgroundColor: '#90CDF4' },
+  blindRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' },
+  newDot: { position: 'absolute', top: -8, left: 2, backgroundColor: colors.gold, borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center', ...shadow },
+  newDotText: { color: colors.ink, fontSize: 11, fontWeight: '900', lineHeight: 14 },
   brokenNote: { color: colors.textDim, fontSize: 11, fontWeight: '700', marginTop: 2, textAlign: 'center' },
   teamHead: { fontSize: 15, fontWeight: '900', textAlign: 'center', marginTop: 8 },
   lineRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },

@@ -6,8 +6,8 @@ Engine: `src/games/spades/engine.ts` · Bot: `src/games/spades/bot.ts` · Tests:
 - pagat.com — Spades: https://www.pagat.com/auctionwhist/spades.html (primary; standard partnership game, Nil, bags, variants)
 - Bicycle Cards — How to play Spades: https://bicyclecards.com/how-to-play/spades (agrees on deal, bidding, breaking spades, 10/trick + 1/overtrick, 10-bag penalty, 500 target)
 
-Both sources agree on the core game. Blind Nil, the −200 "lose" rule, and special bids (Boston, 10-for-200, etc.) are
-variants (pagat lists them as such; Bicycle doesn't mention them) and are **not** implemented.
+Both sources agree on the core game. Blind Nil is a pagat variant (Bicycle doesn't mention it) and is available as a
+**house rule, off by default**. The −200 "lose" rule and special bids (Boston, 10-for-200, etc.) are not implemented.
 
 ## Implemented rules
 - 4 players, fixed partnerships sitting opposite. 52 cards, 13 each, **spades are always trump**.
@@ -28,9 +28,26 @@ variants (pagat lists them as such; Bicycle doesn't mention them) and are **not*
 | Target | 500 | 200 / 300 / 500 |
 | Nil bids | on | off → minimum bid 1 (Bicycle's basic game) |
 | Bag penalty | on | off → overtricks are +1 with no penalty |
+| Blind Nil | off | pagat variant, see below (turning it on also turns Nil bids on) |
+
+## Blind Nil (house rule)
+Source: pagat "Spades" § Blind Nil. As implemented:
+- Only a player whose side is **at least 100 points behind** may bid it ("usually agreed" — pagat). Such players'
+  cards stay **face down** at the deal; on their turn to bid they choose **Blind Nil** or **See my cards**
+  (after looking, only normal bids are possible).
+- Worth **+200 / −200**. Like Nil, the bidder's tricks don't count toward the partner's bid but are bags.
+- **No Blind Double Nil**: once a player bids Blind Nil, their partner must look at their cards (pagat mentions Blind
+  Double Nil only as a rare variant).
+- After the bidding, the Blind Nil bidder passes **two cards** face down to their partner, who then passes **two
+  cards** back (any two, including ones just received); then the dealer's left leads as usual. Only the two
+  partners see the exchanged cards; they're marked ★ in the hand until the first trick is complete.
+- Not implemented variants (pagat): 50/100 values, half penalty, no exchange, one card + suit request, "no bag
+  penalty with Blind Nil".
+- Bots bid Blind Nil only when their side is **200+** behind; when passing they give away their two highest cards
+  (spades first) and return their two lowest non-spades. A human whose turn timer runs out is played by the bot
+  logic, so a timeout at the face-down prompt picks Blind Nil only in that 200+ situation.
 
 ## Not yet implemented (backlog)
-- Blind Nil (±200, only when the side is 100+ behind, with a two-card exchange between partners — pagat).
 - Optional "lose at −200", 10-for-200 / Boston bonuses.
 
 ## Bot

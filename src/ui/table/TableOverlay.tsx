@@ -96,12 +96,12 @@ export function RulesButton({ rules }: { rules: MatchRules | null }) {
 }
 
 const styles = StyleSheet.create({
-  clock: { position: 'absolute', bottom: 214, alignSelf: 'center', backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 6, alignItems: 'center', minWidth: 92, ...shadow },
+  clock: { position: 'absolute', bottom: 262, alignSelf: 'center', backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 14, paddingTop: 2, paddingBottom: 6, alignItems: 'center', minWidth: 92, ...shadow },
   clockUrgent: { backgroundColor: colors.danger },
   clockText: { color: colors.ink, fontWeight: '900', fontSize: 16, fontVariant: ['tabular-nums'] },
   track: { width: 70, height: 4, borderRadius: 2, backgroundColor: 'rgba(0,0,0,0.25)', overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
-  notice: { position: 'absolute', bottom: 264, alignSelf: 'center', backgroundColor: colors.danger, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 6, ...shadow },
+  notice: { position: 'absolute', bottom: 312, alignSelf: 'center', backgroundColor: colors.danger, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 6, ...shadow },
   noticeText: { color: '#fff', fontWeight: '800' },
   fab: { position: 'absolute', left: 14, top: 104, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center', ...shadow },
   fabText: { fontSize: 19 },

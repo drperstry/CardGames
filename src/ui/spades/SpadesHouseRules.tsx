@@ -19,6 +19,7 @@ export function SpadesHouseRules() {
           <ChipRow label={t('ruleTarget')} options={[200, 300, 500].map((n) => ({ id: n, label: String(n) }))} value={rules.targetScore} onChange={(n) => set({ targetScore: n })} />
         </View>
         <Toggle label={t('ruleNil')} hint={t('ruleNilHint')} value={rules.allowNil} onChange={(v) => set({ allowNil: v })} />
+        <Toggle label={t('ruleBlindNil')} hint={t('ruleBlindNilHint')} value={rules.blindNil && rules.allowNil} onChange={(v) => set({ blindNil: v, ...(v ? { allowNil: true } : {}) })} />
         <Toggle label={t('ruleBags')} hint={t('ruleBagsHint')} value={rules.bagPenalty} onChange={(v) => set({ bagPenalty: v })} />
         <Text style={styles.ruleFoot}>{t('spScoreRule')}</Text>
         <Text style={styles.ruleFoot}>{t('rulesApplyHost')}</Text>

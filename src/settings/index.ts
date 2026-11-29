@@ -21,7 +21,7 @@ export type FourHundredHouseRules = Pick<FourHundredConfig, 'targetScore' | 'hig
 
 export type BasraHouseRules = Pick<BasraConfig, 'targetScore' | 'sevenDiamonds' | 'jackDoubleBasra'>;
 
-export type SpadesHouseRules = Pick<SpadesConfig, 'targetScore' | 'allowNil' | 'bagPenalty'>;
+export type SpadesHouseRules = Pick<SpadesConfig, 'targetScore' | 'allowNil' | 'bagPenalty' | 'blindNil'>;
 
 export type HeartsHouseRules = Pick<HeartsConfig, 'targetScore' | 'noPointsFirstTrick' | 'queenBreaksHearts' | 'moon'>;
 
@@ -57,7 +57,7 @@ const DEFAULTS: Settings = {
   trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 },
   fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
   basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
-  spades: { targetScore: 500, allowNil: true, bagPenalty: true },
+  spades: { targetScore: 500, allowNil: true, bagPenalty: true, blindNil: false },
   hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
 };
 
