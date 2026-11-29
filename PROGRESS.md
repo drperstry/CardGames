@@ -38,7 +38,8 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
   - [x] Real-table cheating & catching (any card playable, secret violation log, accuse naming who / which card / which cheat type during play or on the summary, exact match = catch = catching team takes the round, false accusation = accused team takes it; bots catch only on visible proof) — 2026-11-23
   - [x] House-rule toggles in the lobby: real-table mode, doubling, buyer leads first — 2026-11-23
   - [ ] P2 More house rules: Ashkal in round 2 (Riyadh), Kawesh redeal, 3rd bidding round on an Ace (first lead: dealer-right vs buyer; Ashkal in round 2 (Riyadh); Kawesh redeal; 3rd round on Ace)
-  - [ ] P1 Explicit "Ekka" call + "Sawa" (claim remaining tricks) as in real play
+  - [x] "Sawa" (claim remaining tricks) + "Ekka" call — 2026-11-29: on lead from trick 2; checked against the real hands (claimer must win every trick vs any defence, partner cooperates, locked doubles respected); good claim plays out & scores normally (Kaboot possible), wrong claim = round to the opponents Khasara-style; bots claim only when certain; confirm sheet showing the hand, summary banner, "Ekka!" toast. 14 tests. See docs/rules/baloot.md § Sawa
+  - [ ] P2 Owner to confirm the wrong-Sawa penalty (we use "round to opponents"; one source lets opponents choose to play on instead)
   - [ ] P2 Let the declaring player choose which projects to declare (currently best combination auto-picked)
   - [ ] P2 Timeline of the round (who bid what) + full match score sheet ("النشرة") screen
 - [x] **Tarneeb** (Levant) — 2026-11-23 (see `docs/rules/tarneeb.md`): 7–13 auction with permanent passes, declarer names trump and leads, follow-suit play, pagat/Jawaker scoring (Kaboot 16, 13-bid ±26/−16), target 31/41/51/61, house rules (dealer must bid, double on failed 13), heuristic bot, table UI. 21 tests.
@@ -70,7 +71,8 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - [ ] **P0 Bluetooth**: Android Nearby Connections / iOS Multipeer Connectivity via an Expo native module (or BLE GATT with react-native-ble-plx + peripheral lib). Message framing + MTU chunking.
 - [x] Auto-reconnect in `TableClient` (backoff, reclaims seat by token, "Reconnecting…" banner with retry) — 2026-11-23
 - [x] Relay hardening: `/healthz`, per-connection rate limits, room cap, graceful shutdown; Dockerfile + fly.toml — 2026-11-23
-- [ ] P1 Seat picking / team selection in host lobby; kick; host migration on host disconnect
+- [x] Seat picking / team arrangement / kick in the waiting room — 2026-11-29: tap an open seat to move (keeps your reconnect token), host swaps players (⇄) and removes them (✕; mid-game a bot takes over for good); joiners now see the waiting room too. 4 tests
+- [ ] P1 Host migration on host disconnect (today the room closes when the host leaves)
 - [ ] P1 Actually deploy the relay and put its `wss://` URL in `eas.json` (needs the owner's hosting account)
 - [ ] P2 Mixed tables (LAN/BT peers + relay peers on one host), spectators
 - [x] Quick chat: preset phrases (Arabic/English) + emoji, bubbles for everyone at the table — 2026-11-23
@@ -106,9 +108,12 @@ Legend: `[x]` done · `[~]` partial · `[ ]` not started · **P0** highest prior
 - Local WiFi/Bluetooth are not implemented yet; the lobby shows a note. Online play needs `npm run server` reachable from phones (default `ws://localhost:8787` only works on simulators/web).
 - The Hokum bidder's own bid bubble is not shown near their hand (only opponents' bubbles).
 - Basra capture-sweep and basra-banner timing only checked on web; confirm on a device.
+- Failed-Sawa summary lists projects per team in the "Projects" row while the total goes to the winners (same convention as a caught cheat) — could confuse; consider showing them under the winning team.
+- Trix (individual scoring) still shows Us/Them team tags in the waiting room.
 - `jest-expo` / `@react-native/jest-preset` are installed but unused (tests run in plain Node); component tests are future work.
 
 ## Changelog
+- **2026-11-29 — Run 13 (Sawa + waiting room):** Baloot Sawa claim (researched in Arabic sources; exhaustive claim check with memo + node budget, cheap sufficient test first) and Ekka call; bots claim only certain Sawas. Waiting room for host and joiners with seat picking, host swap/kick, protocol `sit`/`started`/`kicked`; loopback close now ordered after in-flight messages. Checked at phone size in English and Arabic (Sawa sheet & summary; two-browser host/guest over the local relay). 203 tests.
 - **2026-11-29 — Run 12 (Basra):** Fifth game, Basra: researched (pagat incl. regional variants, Jawaker), engine, card-counting bot, 34 tests, table UI with capture preview / sweep / basra banner, lobby + home tile, house rules, English + Arabic; checked at phone size in both languages. 185 tests.
 - **2026-11-29 — Run 11 (400):** Fourth game, 400 (أربعمية): researched (pagat, Jawaker, Wikipedia; conflicts documented as house rules + open questions), engine, bot, 31 tests, table UI, lobby, home tile, house-rule sheet and in-game rules summary, English + Arabic. 151 tests.
 - **2026-11-26 — Run 10:** Deal-in animation for hands, trick sweep toward the winner. Scheduled task instructions refreshed (rules-conflict policy, visual checks, native-module caution).
