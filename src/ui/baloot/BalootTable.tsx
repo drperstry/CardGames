@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../Text';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +11,10 @@ import { t, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
+import { BalootScoreSheet } from './BalootScoreSheet';
 import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, useTimer, FeltTable } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
+import { AppModal } from '../AppModal';
 
 
 export interface BalootTableProps {
@@ -40,10 +42,12 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
 
   const displayedTrick = useLingeringTrick(view);
   const toast = useToasts(view, seats);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const summaryShown = (view.phase === 'roundOver' || view.phase === 'gameOver') && !!view.lastRound;
 
   return (
     <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
-      <ScoreBar view={view} myTeam={myTeam} onLeave={onLeave} />
+      <ScoreBar view={view} myTeam={myTeam} onLeave={onLeave} onSheet={() => setSheetOpen(true)} />
 
       <FeltTable>
         {[1, 2, 3].map((offset) => {
@@ -87,24 +91,28 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
 
       <ActionPanel view={view} myTurn={myTurn} onAction={onAction} seats={seats} />
       <MyHand view={view} myTurn={myTurn} onAction={onAction} />
-      <RoundSummary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} />
+      <RoundSummary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen} />
+      {/* While the summary is up the sheet opens inside its modal (iOS can't stack two sibling modals). */}
+      {summaryShown ? null : (
+        <BalootScoreSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} history={view.history} seats={seats} myTeam={myTeam} targetScore={view.targetScore} />
+      )}
     </Backdrop>
   );
 }
 
 // ───────────────────────── Score bar ─────────────────────────
 
-function ScoreBar({ view, myTeam, onLeave }: { view: BalootView; myTeam: number; onLeave: () => void }) {
+function ScoreBar({ view, myTeam, onLeave, onSheet }: { view: BalootView; myTeam: number; onLeave: () => void; onSheet: () => void }) {
   const c = view.contract;
   return (
     <View style={styles.scoreBar}>
       <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
         <Text style={styles.leaveText}>✕</Text>
       </Pressable>
-      <View style={styles.scores}>
+      <Pressable style={styles.scores} onPress={onSheet} accessibilityRole="button" accessibilityLabel={t('scoreSheet')}>
         <ScoreChip label={t('us')} value={view.scores[myTeam]} color={colors.us} tricks={view.phase === 'playing' ? view.tricksWon[myTeam] : null} />
         <ScoreChip label={t('them')} value={view.scores[1 - myTeam]} color={colors.them} tricks={view.phase === 'playing' ? view.tricksWon[1 - myTeam] : null} />
-      </View>
+      </Pressable>
       <View style={styles.contract}>
         {c ? (
           <Text style={styles.contractText}>
@@ -158,6 +166,7 @@ function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTu
   if (!myTurn || buttons.length === 0) {
     const who = seats[view.turn]?.name;
     const canSawa = myTurn && view.legal.some((a) => a.type === 'sawa');
+    const myBid = lastBidOf(view.bids, view.seat, view.phase);
     return (
       <View style={styles.actionPanel}>
         {myTurn ? (
@@ -166,7 +175,16 @@ function ActionPanel({ view, myTurn, onAction, seats }: { view: BalootView; myTu
             {canSawa ? <SawaButton view={view} onAction={onAction} /> : null}
           </View>
         ) : who ? (
-          <Text style={styles.waitText}>{who} …</Text>
+          <View style={styles.actionRow}>
+            {myBid ? (
+              <View style={styles.myBid}>
+                <Text style={styles.myBidText}>
+                  {t('myBid')}: {myBid}
+                </Text>
+              </View>
+            ) : null}
+            <Text style={styles.waitText}>{who} …</Text>
+          </View>
         ) : null}
       </View>
     );
@@ -210,7 +228,7 @@ function SawaButton({ view, onAction }: { view: BalootView; onAction: (a: Baloot
       >
         <Text style={styles.sawaText}>✋ {t('sawa')}</Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{t('sawaTitle')}</Text>
@@ -236,7 +254,7 @@ function SawaButton({ view, onAction }: { view: BalootView; onAction: (a: Baloot
             </Pressable>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 }
@@ -370,12 +388,16 @@ function RoundSummary({
   onAction,
   onLeave,
   seats,
+  sheetOpen,
+  setSheetOpen,
 }: {
   view: BalootView;
   myTeam: number;
   onAction: (a: BalootAction) => void;
   onLeave: () => void;
   seats: SeatInfo[];
+  sheetOpen: boolean;
+  setSheetOpen: (open: boolean) => void;
 }) {
   const r = view.lastRound;
   const visible = (view.phase === 'roundOver' || view.phase === 'gameOver') && !!r;
@@ -388,7 +410,7 @@ function RoundSummary({
     [t('total'), r.awarded[myTeam], r.awarded[1 - myTeam]],
   ];
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.modalBackdrop}>
           {view.phase === 'gameOver' && view.winnerTeam === myTeam ? <Confetti /> : null}
         <View style={styles.modalCard}>
@@ -426,6 +448,9 @@ function RoundSummary({
               <Text style={[styles.sheetCell, styles.sheetBig]}>{view.scores[1 - myTeam]}</Text>
             </View>
           </ScrollView>
+          <Pressable onPress={() => setSheetOpen(true)} style={styles.sheetLink} accessibilityRole="button">
+            <Text style={styles.sheetLinkText}>📋 {t('scoreSheet')}</Text>
+          </Pressable>
           {view.phase === 'roundOver' ? <CatchButton view={view} seats={seats} onAction={onAction} inline /> : null}
           {view.phase === 'gameOver' ? (
             <GameButton label={t('backHome')} onPress={onLeave} size="lg" style={{ marginTop: 16 }} />
@@ -438,7 +463,8 @@ function RoundSummary({
           )}
         </View>
       </View>
-    </Modal>
+      <BalootScoreSheet visible={visible && sheetOpen} onClose={() => setSheetOpen(false)} history={view.history} seats={seats} myTeam={myTeam} targetScore={view.targetScore} />
+    </AppModal>
   );
 }
 
@@ -535,7 +561,7 @@ function CatchButton({ view, seats, onAction, inline }: { view: BalootView; seat
       >
         <Text style={styles.catchText}>🚨 {t('catchCheat')}</Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+      <AppModal visible={open} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>{title}</Text>
@@ -557,7 +583,7 @@ function CatchButton({ view, seats, onAction, inline }: { view: BalootView; seat
             </View>
           </View>
         </View>
-      </Modal>
+      </AppModal>
     </>
   );
 }
@@ -662,10 +688,14 @@ const styles = StyleSheet.create({
   modalCard: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   modalTitle: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   banner: { color: colors.goldSoft, fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
+  sheetLink: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.panelBorder },
+  sheetLinkText: { color: colors.goldSoft, fontSize: 14, fontWeight: '700' },
+  myBid: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: 'rgba(242,193,78,0.18)', borderWidth: 1, borderColor: colors.gold },
+  myBidText: { color: colors.goldSoft, fontSize: 13, fontWeight: '700' },
   sheetRow: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   sheetCell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 16 },
   sheetHead: { fontWeight: '800' },
-  sheetLabel: { color: colors.textDim, textAlign: 'left' },
+  sheetLabel: { color: colors.textDim },
   sheetTotal: { borderBottomWidth: 0, marginTop: 6 },
   sheetBig: { fontSize: 22, fontWeight: '900', color: colors.goldSoft },
   primaryBtn: { marginTop: 16, backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center' },

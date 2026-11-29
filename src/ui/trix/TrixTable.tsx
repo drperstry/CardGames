@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
 import { POS, SeatBadge, TrickArea, useLingeringTrick, FeltTable } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
+import { AppModal } from '../AppModal';
 
 const CONTRACT_KEY: Record<Contract, StringKey> = {
   king: 'trixKing',
@@ -262,7 +263,7 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
   const order = [0, 1, 2, 3].sort((a, b) => view.scores[b] - view.scores[a]);
   const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
           {view.phase === 'gameOver' && !!view.winners?.includes(view.seat) ? <Confetti /> : null}
         <View style={styles.card}>
@@ -298,7 +299,7 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
           )}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -343,7 +344,7 @@ const styles = StyleSheet.create({
   title: { color: colors.gold, fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 10 },
   sheetRow: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   cell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 16 },
-  label: { color: colors.textDim, textAlign: 'left', flex: 1.6 },
+  label: { color: colors.textDim, flex: 1.6 },
   big: { fontSize: 18, fontWeight: '900', color: colors.goldSoft },
   primary: { marginTop: 16, backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center' },
   primaryText: { color: colors.ink, fontWeight: '800', fontSize: 16 },

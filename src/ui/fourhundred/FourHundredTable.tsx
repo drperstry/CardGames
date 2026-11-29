@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rankOf, RANKS, suitOf, type Card, type Suit } from '../../engine/cards';
@@ -12,6 +12,7 @@ import { PlayingCard } from '../PlayingCard';
 import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick } from '../table/shared';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
+import { AppModal } from '../AppModal';
 
 export interface FourHundredTableProps {
   view: FourHundredView;
@@ -245,7 +246,7 @@ function Summary({
   // Me, partner, then opponents.
   const order = [me, partner(me), (me + 1) % 4, (me + 3) % 4];
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
         {view.phase === 'gameOver' && view.winnerTeam === myTeam ? <Confetti /> : null}
         <View style={styles.card}>
@@ -289,7 +290,7 @@ function Summary({
           )}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -335,7 +336,7 @@ const styles = StyleSheet.create({
   banner: { fontSize: 15, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   cell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 15 },
-  nameCell: { flex: 2, textAlign: 'left', fontWeight: '700' },
+  nameCell: { flex: 2, fontWeight: '700' },
   head: { fontWeight: '800', color: colors.textDim, fontSize: 13 },
   label: { color: colors.textDim },
   big: { fontSize: 18, fontWeight: '900', color: colors.goldSoft },

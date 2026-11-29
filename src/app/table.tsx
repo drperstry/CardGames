@@ -47,6 +47,9 @@ export default function TableScreen() {
   const isHost = table.kind === 'host';
   if ((isHost && !table.started) || (table.kind === 'join' && !snap.started && snap.seat !== null)) {
     const me = snap.seat ?? 0;
+    // Trix is every player for themselves unless the partners variant is on.
+    const gameId = snap.gameId ?? table.gameId;
+    const teams = gameId !== 'trix' || (snap.rules as { partners?: boolean } | null)?.partners === true;
     return (
       <Center>
         {table.roomCode ? (
@@ -82,9 +85,11 @@ export default function TableScreen() {
                     </Pressable>
                   </>
                 ) : null}
-                <View style={[styles.teamTag, { backgroundColor: mine ? colors.us : colors.them }]}>
-                  <Text style={styles.teamTagText}>{mine ? t('us') : t('them')}</Text>
-                </View>
+                {teams ? (
+                  <View style={[styles.teamTag, { backgroundColor: mine ? colors.us : colors.them }]}>
+                    <Text style={styles.teamTagText}>{mine ? t('us') : t('them')}</Text>
+                  </View>
+                ) : null}
               </SeatRow>
             );
           })}

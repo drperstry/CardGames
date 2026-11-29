@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withDelay, withTiming, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { rankOf, RANKS, suitOf, type Card, type Suit } from '../../engine/cards';
@@ -12,6 +12,7 @@ import { PlayingCard } from '../PlayingCard';
 import { FeltTable, POS, SeatBadge, useTimer, type Pos } from '../table/shared';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
+import { AppModal } from '../AppModal';
 
 export interface BasraTableProps {
   view: BasraView;
@@ -269,7 +270,7 @@ function Summary({
   const myTeam = team(me);
   const cols = [myTeam, 1 - myTeam];
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
         {view.phase === 'gameOver' && view.winnerTeam === myTeam ? <Confetti /> : null}
         <View style={styles.card}>
@@ -326,7 +327,7 @@ function Summary({
           )}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -369,7 +370,7 @@ const styles = StyleSheet.create({
   sheetRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   totalRow: { backgroundColor: colors.glass },
   cell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 15 },
-  nameCell: { flex: 2, textAlign: 'left', fontWeight: '700' },
+  nameCell: { flex: 2, fontWeight: '700' },
   head: { fontWeight: '800', fontSize: 14 },
   label: { color: colors.textDim },
   zero: { color: colors.textDim },

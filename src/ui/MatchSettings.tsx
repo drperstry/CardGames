@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, useLang, type StringKey } from '../i18n';
@@ -8,6 +8,7 @@ import { updateSettings, useSettings, type BotSpeed } from '../settings';
 import { GameButton } from './kit';
 import { Text } from './Text';
 import { colors, radius } from './theme';
+import { AppModal } from './AppModal';
 
 export const TURN_OPTIONS = [0, 10, 15, 20, 30, 45, 60];
 const SPEEDS: { id: BotSpeed; icon: string; key: StringKey }[] = [
@@ -75,7 +76,7 @@ export function MatchSettingsSheet({
   const insets = useSafeAreaInsets();
   const { turnSeconds, botSpeed } = useSettings();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
       <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.handle} />
@@ -108,7 +109,7 @@ export function MatchSettingsSheet({
           <GameButton label={mode === 'bots' ? t('start') : t('openTable')} size="lg" onPress={onStart} style={{ flex: 2 }} />
         </View>
       </Animated.View>
-    </Modal>
+    </AppModal>
   );
 }
 

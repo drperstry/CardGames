@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View, type StyleProp, type SwitchProps, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -181,5 +181,16 @@ function ConfettiPiece({ left, delay, duration, spin, emoji, size }: { left: num
     <Animated.View style={[{ position: 'absolute', left: `${left * 100}%`, top: 0 }, style]}>
       <Text style={{ fontSize: size }}>{emoji}</Text>
     </Animated.View>
+  );
+}
+
+// ───────────────────────── Toggle ─────────────────────────
+
+/** On/off switch in the app's colours. react-native-web's Switch breaks under RTL, so it stays LTR there. */
+export function Switcher(props: SwitchProps) {
+  return (
+    <View style={Platform.OS === 'web' ? { direction: 'ltr' } : undefined}>
+      <Switch trackColor={{ true: colors.gold, false: '#33463F' }} thumbColor={colors.cardFace} {...props} />
+    </View>
   );
 }

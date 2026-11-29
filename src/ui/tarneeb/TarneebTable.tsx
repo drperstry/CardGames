@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard, suitName } from '../PlayingCard';
 import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, FeltTable } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
+import { AppModal } from '../AppModal';
 
 export interface TarneebTableProps {
   view: TarneebView;
@@ -225,7 +226,7 @@ function Summary({
     [t('total'), signed(r.awarded[myTeam]), signed(r.awarded[1 - myTeam])],
   ];
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
           {view.phase === 'gameOver' && view.winnerTeam === myTeam ? <Confetti /> : null}
         <View style={styles.card}>
@@ -265,7 +266,7 @@ function Summary({
           )}
         </View>
       </View>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -307,7 +308,7 @@ const styles = StyleSheet.create({
   sheetRow: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   cell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 16 },
   head: { fontWeight: '800' },
-  label: { color: colors.textDim, textAlign: 'left' },
+  label: { color: colors.textDim },
   big: { fontSize: 22, fontWeight: '900', color: colors.goldSoft },
   primary: { marginTop: 16, backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center' },
   primaryText: { color: colors.ink, fontWeight: '800', fontSize: 16 },

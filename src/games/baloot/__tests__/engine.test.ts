@@ -170,3 +170,24 @@ describe('views hide information', () => {
     expect(v.buyerCard).toBe(s.buyerCard);
   });
 });
+
+describe('match score sheet (history)', () => {
+  it('records dealer, every bid and chained running totals for each round', () => {
+    let s = E.init({ allowCheating: false }, 77);
+    let steps = 0;
+    while (!E.isOver(s) && steps++ < 5000) s = E.apply(s, E.pendingSeats(s)[0], balootBot(s, E.pendingSeats(s)[0]));
+    expect(s.history.length).toBeGreaterThan(1);
+    let before: [number, number] = [0, 0];
+    s.history.forEach((r, i) => {
+      expect(r.scoresBefore).toEqual(before);
+      expect(r.scoresAfter).toEqual([before[0] + r.awarded[0], before[1] + r.awarded[1]]);
+      before = r.scoresAfter;
+      expect(r.bids.length).toBeGreaterThan(0);
+      const winning = r.bids.filter((b) => b.call !== 'pass');
+      expect(winning.length).toBeGreaterThan(0);
+      expect(r.bids.some((b) => b.seat === r.contract.bidder && b.call !== 'pass')).toBe(true);
+      if (i > 0) expect(r.dealer).not.toBe(s.history[i - 1].dealer);
+    });
+    expect(before).toEqual(s.scores);
+  });
+});

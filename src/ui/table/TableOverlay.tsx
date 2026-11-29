@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { t, useLang } from '../../i18n';
 import type { MatchRules } from '../../net/protocol';
@@ -10,6 +10,7 @@ import { playSound } from '../sound';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
 import { clockColor, useTurnProgress } from './shared';
+import { AppModal } from '../AppModal';
 
 /**
  * Centre-top turn clock. Big and gold on your turn (red + pulsing in the last 5 s, with a haptic
@@ -81,7 +82,7 @@ export function RulesButton({ rules }: { rules: MatchRules | null }) {
       <Pressable onPress={() => setOpen(true)} style={styles.fab} accessibilityRole="button" accessibilityLabel={t('matchSettings')}>
         <Text style={styles.fabText}>⚙️</Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.card} onPress={() => {}}>
             <Text style={styles.title}>⚙️ {t('matchSettings')}</Text>
@@ -89,7 +90,7 @@ export function RulesButton({ rules }: { rules: MatchRules | null }) {
             <GameButton label={t('done')} onPress={() => setOpen(false)} style={{ marginTop: 16 }} />
           </Pressable>
         </Pressable>
-      </Modal>
+      </AppModal>
     </>
   );
 }

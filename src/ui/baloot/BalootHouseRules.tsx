@@ -1,4 +1,5 @@
-import { StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Switcher } from '../kit';
 import { Text } from '../Text';
 import { useLang } from '../../i18n';
 import { updateSettings, useSettings, type BalootHouseRules as Rules } from '../../settings';
@@ -33,7 +34,7 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint: string;
         <Text style={styles.toggleLabel}>{label}</Text>
         <Text style={styles.toggleHint}>{hint}</Text>
       </View>
-      <Switch
+      <Switcher
         value={value}
         onValueChange={onChange}
         trackColor={{ true: colors.gold, false: '#33463F' }}

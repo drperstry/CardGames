@@ -144,6 +144,9 @@ export interface CompletedTrick {
 
 export interface RoundSummary extends RoundScore {
   round: number;
+  dealer: number;
+  /** Every bid of the round, in order (for the round timeline on the score sheet). */
+  bids: BidRecord[];
   contract: Contract;
   raw: [number, number];
   projects: [number, number];
@@ -563,6 +566,8 @@ function finishRound(s: BalootState): BalootState {
   const summary: RoundSummary = {
     ...result,
     round: s.round,
+    dealer: s.dealer,
+    bids: s.bids,
     contract: c,
     raw,
     projects,
@@ -646,6 +651,8 @@ function applyAccuse(s: BalootState, accuser: number, a: Extract<BalootAction, {
     awarded,
     declarerFailed: winner !== team(c.declarer),
     round: s.round,
+    dealer: s.dealer,
+    bids: s.bids,
     contract: c,
     raw,
     projects,
@@ -724,6 +731,8 @@ function applySawa(s: BalootState, seat: number): BalootState {
     awarded,
     declarerFailed: winner !== team(c.declarer),
     round: s.round,
+    dealer: s.dealer,
+    bids: s.bids,
     contract: c,
     raw,
     projects,
