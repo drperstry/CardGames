@@ -16,8 +16,11 @@ export interface HeartsConfig {
   noPointsFirstTrick: boolean;
   /** Playing the Q♠ also breaks hearts (Bicycle; pagat lists it as a variation). */
   queenBreaksHearts: boolean;
-  /** Shooting the moon: everyone else +26 (Bicycle) or the shooter −26 (pagat's alternative). */
-  moon: 'addOthers' | 'subtractSelf';
+  /**
+   * Shooting the moon: everyone else +26 (Bicycle), the shooter −26, or the shooter chooses
+   * at the end of the hand (pagat's standard rule).
+   */
+  moon: MoonRule;
   firstDealer?: number;
 }
 
@@ -38,7 +41,15 @@ export type PassDir = 'left' | 'right' | 'across' | 'none';
 export const PASS_CYCLE: PassDir[] = ['left', 'right', 'across', 'none'];
 export const passDirFor = (round: number): PassDir => PASS_CYCLE[round % 4];
 
-export type HeartsAction = { type: 'pass'; cards: Card[] } | { type: 'play'; card: Card } | { type: 'nextRound' };
+export type MoonScoring = 'addOthers' | 'subtractSelf';
+export type MoonRule = MoonScoring | 'choice';
+
+export type HeartsAction =
+  | { type: 'pass'; cards: Card[] }
+  | { type: 'play'; card: Card }
+  /** The moon shooter picks how to score it (moon rule 'choice'). */
+  | { type: 'moon'; choice: MoonScoring }
+  | { type: 'nextRound' };
 
 export interface Play {
   seat: number;
@@ -52,12 +63,14 @@ export interface HeartsRoundSummary {
   taken: number[];
   /** Seat that took all 26 points, if any. */
   moon: number | null;
+  /** How the moon shot was scored. */
+  moonScoring?: MoonScoring;
   /** What was added to each seat's score. */
   deltas: number[];
   scoresAfter: number[];
 }
 
-export type HeartsPhase = 'passing' | 'playing' | 'roundOver' | 'gameOver';
+export type HeartsPhase = 'passing' | 'playing' | 'moonChoice' | 'roundOver' | 'gameOver';
 
 export interface HeartsState {
   config: HeartsConfig;
@@ -144,7 +157,7 @@ export function pointsPerSeat(tricks: readonly { plays: readonly Play[]; winner:
 }
 
 /** Turn the points taken into score changes, applying the shoot-the-moon rule. */
-export function scoreHand(taken: readonly number[], moon: HeartsConfig['moon']): { deltas: number[]; moon: number | null } {
+export function scoreHand(taken: readonly number[], moon: MoonScoring): { deltas: number[]; moon: number | null } {
   const shooter = taken.findIndex((p) => p === MOON_POINTS);
   if (shooter < 0) return { deltas: taken.slice(), moon: null };
   const deltas = taken.map((_, i) => (moon === 'addOthers' ? (i === shooter ? 0 : MOON_POINTS) : i === shooter ? -MOON_POINTS : 0));
@@ -229,6 +242,7 @@ function pendingSeats(s: HeartsState): number[] {
     case 'passing':
       return [0, 1, 2, 3].filter((i) => s.passes[i] === null);
     case 'playing':
+    case 'moonChoice':
     case 'roundOver':
       return [s.turn];
     case 'gameOver':
@@ -251,6 +265,11 @@ function legalActions(s: HeartsState, seat: number): HeartsAction[] {
       return passCombos(s.hands[seat]);
     case 'playing':
       return legalCards(s.hands[seat], ctxOf(s)).map((card) => ({ type: 'play', card }));
+    case 'moonChoice':
+      return [
+        { type: 'moon', choice: 'addOthers' },
+        { type: 'moon', choice: 'subtractSelf' },
+      ];
     case 'roundOver':
       return [{ type: 'nextRound' }];
     case 'gameOver':
@@ -289,14 +308,26 @@ function applyPlay(s: HeartsState, seat: number, card: Card): HeartsState {
   const winner = trick[winningIndex(trick)].seat;
   const tricks = [...s.tricks, { plays: trick, winner }];
   const st: HeartsState = { ...s, hands, trick: [], tricks, heartsBroken, turn: winner };
-  return tricks.length === 13 ? finishRound(st) : st;
+  if (tricks.length < 13) return st;
+  const shooter = pointsPerSeat(tricks).indexOf(MOON_POINTS);
+  // pagat: the shooter decides how to score the moon before the hand is scored.
+  if (shooter >= 0 && st.config.moon === 'choice') return { ...st, phase: 'moonChoice', turn: shooter };
+  return finishRound(st, st.config.moon === 'choice' ? 'addOthers' : st.config.moon);
 }
 
-function finishRound(s: HeartsState): HeartsState {
+function finishRound(s: HeartsState, moonScoring: MoonScoring): HeartsState {
   const taken = pointsPerSeat(s.tricks);
-  const { deltas, moon } = scoreHand(taken, s.config.moon);
+  const { deltas, moon } = scoreHand(taken, moonScoring);
   const scores = s.scores.map((v, i) => v + deltas[i]);
-  const summary: HeartsRoundSummary = { round: s.round, passDir: passDirFor(s.round), taken, moon, deltas, scoresAfter: scores };
+  const summary: HeartsRoundSummary = {
+    round: s.round,
+    passDir: passDirFor(s.round),
+    taken,
+    moon,
+    ...(moon !== null ? { moonScoring } : {}),
+    deltas,
+    scoresAfter: scores,
+  };
   const winner = decideWinner(scores, s.config.targetScore);
   return {
     ...s,
@@ -322,6 +353,8 @@ function apply(s: HeartsState, seat: number, a: HeartsAction): HeartsState {
   switch (a.type) {
     case 'play':
       return applyPlay(s, seat, a.card);
+    case 'moon':
+      return finishRound(s, a.choice);
     case 'nextRound':
       return deal({ ...s, round: s.round + 1 }, nextSeat(s.dealer));
     default:

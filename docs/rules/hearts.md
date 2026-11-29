@@ -14,7 +14,7 @@ They differ on three details, which are **house rules** in the app (defaults in 
 |---|---|---|---|
 | Points (hearts / Q♠) on the first trick | allowed; banning them is a listed variation | not allowed when void in clubs | **No points on the first trick: on** (unless the hand is all hearts + Q♠) |
 | Q♠ breaks hearts | no; listed as a variation | yes | **off** |
-| Shooting the moon | shooter chooses: −26 to self or +26 to everyone else | +26 to everyone else | **Others +26** / Shooter −26 |
+| Shooting the moon | shooter chooses: −26 to self or +26 to everyone else | +26 to everyone else | **Others +26** / Shooter −26 / Shooter's choice |
 | Target | 100 | 100 (some play 50) | **100** / 50 |
 
 Neither source says what happens on a tie for the lowest score. pagat's variations section mentions playing extra
@@ -30,7 +30,10 @@ hands until one player clearly leads; the app does that.
 - **Hearts can't be led** until a heart has been played (discarded) to an earlier trick, unless the leader holds only hearts.
   The Q♠ may be led at any time after the first trick.
 - **Scoring**: each heart taken = 1 point, the Q♠ = 13 (26 per hand). **Shooting the moon** (taking all 13 hearts and the
-  Q♠): the shooter scores 0 and everyone else +26 (default), or the shooter −26 (house rule).
+  Q♠): the shooter scores 0 and everyone else +26 (default), or the shooter −26 (house rule), or — with
+  **Shooter's choice** (pagat's standard rule) — the hand pauses after the last trick and the shooter picks one of the
+  two. Bots pick the option that wins the game outright, avoid one that ends the game with someone else lowest, and
+  otherwise the one that leaves them furthest ahead (ties → others +26).
 - **End**: when someone reaches the target (≥ 100) at the end of a hand, the player with the **lowest** score wins; a tie
   for lowest plays another hand.
 
@@ -48,5 +51,4 @@ Stops a moon shot by taking a pointed trick from, or refusing to feed, a player 
 Over 400 hands against three random players it averages 1.8 points per hand (random players: 7.6–10.6).
 
 ## Not yet implemented (backlog)
-- Shooter's choice at hand end (pagat): today the moon option is fixed per table.
 - Omnibus (J♦ −10), Black Maria, partnership and 3/5-player Hearts.

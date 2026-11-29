@@ -1,6 +1,6 @@
 import { suitOf, type Card } from '../../../engine/cards';
 import { IllegalActionError } from '../../../engine/types';
-import { choosePass, heartsBot } from '../bot';
+import { chooseMoon, choosePass, heartsBot } from '../bot';
 import {
   cardPoints,
   decideWinner,
@@ -310,5 +310,60 @@ describe('bot', () => {
       if (s.phase === 'roundOver') s = nextRound(s);
     }
     expect(suitOf(TWO_CLUBS)).toBe('C');
+  });
+});
+
+describe("moon shooter's choice (pagat)", () => {
+  /** Seat 1 has taken every point in 12 tricks; one trick left, seat 1 leads the A♣. */
+  function lastTrick(cfg: Partial<HeartsConfig>, scores = [10, 20, 30, 40]): HeartsState {
+    const s = fresh(3, cfg);
+    const last = C('AC', '2C', '3C', '4C');
+    const rest = s.hands.flat().filter((c) => !last.includes(c));
+    const tricks = Array.from({ length: 12 }, (_, i) => ({ plays: rest.slice(i * 4, i * 4 + 4).map((card, j) => P(j, card)), winner: 1 }));
+    return { ...s, phase: 'playing', tricks, trick: [], turn: 1, scores, heartsBroken: true, hands: [C('2C'), C('AC'), C('3C'), C('4C')] };
+  }
+  const finish = (s: HeartsState) => {
+    for (let i = 0; i < 4; i++) s = E.apply(s, s.turn, { type: 'play', card: s.hands[s.turn][0] });
+    return s;
+  };
+
+  it('with the fixed rules the hand is scored straight away', () => {
+    const s = finish(lastTrick({ moon: 'subtractSelf' }));
+    expect(s.phase).toBe('roundOver');
+    expect(s.lastRound!.moon).toBe(1);
+    expect(s.lastRound!.moonScoring).toBe('subtractSelf');
+    expect(s.scores).toEqual([10, -6, 30, 40]);
+  });
+
+  it("with 'choice' the shooter decides, and only the shooter", () => {
+    let s = finish(lastTrick({ moon: 'choice' }));
+    expect(s.phase).toBe('moonChoice');
+    expect(s.turn).toBe(1);
+    expect(E.pendingSeats(s)).toEqual([1]);
+    expect(E.legalActions(s, 0)).toEqual([]);
+    expect(() => E.apply(s, 0, { type: 'moon', choice: 'addOthers' })).toThrow(IllegalActionError);
+    expect(E.view(s, 2).phase).toBe('moonChoice');
+    s = E.apply(s, 1, { type: 'moon', choice: 'addOthers' });
+    expect(s.phase).toBe('roundOver');
+    expect(s.scores).toEqual([36, 20, 56, 66]);
+    expect(s.lastRound!.moonScoring).toBe('addOthers');
+    expect(s.history).toHaveLength(1);
+  });
+
+  it('a hand without a moon shot is scored normally even with the choice rule', () => {
+    let s = fresh(4, { moon: 'choice' });
+    s = playHand(s);
+    if (s.lastRound!.moon === null) expect(s.phase).toBe('roundOver');
+  });
+
+  it('the bot takes the option that wins, avoids handing someone else the win, else maximises its lead', () => {
+    // +26 to the others pushes seat 3 to 101 while the shooter (seat 1) is lowest → game won.
+    expect(chooseMoon([60, 50, 70, 75], 1, 100)).toBe('addOthers');
+    // +26 would end the game with seat 0 lower than the shooter → subtract instead.
+    expect(chooseMoon([10, 50, 70, 80], 1, 100)).toBe('subtractSelf');
+    // Nobody near the target: both options change the gap by 26; ties go to adding.
+    expect(chooseMoon([10, 20, 30, 40], 1, 100)).toBe('addOthers');
+    const s = finish(lastTrick({ moon: 'choice' }, [10, 50, 70, 80]));
+    expect(heartsBot(s, 1)).toEqual({ type: 'moon', choice: 'subtractSelf' });
   });
 });

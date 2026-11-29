@@ -25,6 +25,7 @@ export function HeartsHouseRules() {
             options={[
               { id: 'addOthers' as const, label: t('ruleMoonOthers') },
               { id: 'subtractSelf' as const, label: t('ruleMoonSelf') },
+              { id: 'choice' as const, label: t('ruleMoonChoice') },
             ]}
             value={rules.moon}
             onChange={(v) => set({ moon: v })}

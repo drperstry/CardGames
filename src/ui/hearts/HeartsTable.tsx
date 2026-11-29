@@ -121,7 +121,7 @@ export function HeartsTable({ view, seats, onAction, onLeave }: HeartsTableProps
         </View>
       </FeltTable>
 
-      <Status view={view} myTurn={myTurn} name={name} picked={picked} onPass={() => {
+      <Status view={view} myTurn={myTurn} name={name} picked={picked} onAction={onAction} onPass={() => {
         if (picked.length !== PASS_COUNT) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
         onAction({ type: 'pass', cards: picked });
@@ -133,8 +133,40 @@ export function HeartsTable({ view, seats, onAction, onLeave }: HeartsTableProps
   );
 }
 
-function Status({ view, myTurn, name, picked, onPass }: { view: HeartsView; myTurn: boolean; name: (s: number) => string; picked: Card[]; onPass: () => void }) {
+function Status({
+  view,
+  myTurn,
+  name,
+  picked,
+  onPass,
+  onAction,
+}: {
+  view: HeartsView;
+  myTurn: boolean;
+  name: (s: number) => string;
+  picked: Card[];
+  onPass: () => void;
+  onAction: (a: HeartsAction) => void;
+}) {
   if (view.phase === 'roundOver' || view.phase === 'gameOver') return <View style={styles.actions} />;
+  if (view.phase === 'moonChoice') {
+    const mine = view.turn === view.seat;
+    const choose = (choice: 'addOthers' | 'subtractSelf') => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      onAction({ type: 'moon', choice });
+    };
+    return (
+      <Animated.View entering={FadeIn} style={styles.actions}>
+        <Text style={styles.moonTitle}>{mine ? t('hrMoonChoose') : tf('hrMoonWaiting', { name: name(view.turn) })}</Text>
+        {mine ? (
+          <View style={styles.moonRow}>
+            <GameButton label={t('ruleMoonOthers')} onPress={() => choose('addOthers')} size="md" />
+            <GameButton label={t('hrMoonMinus')} onPress={() => choose('subtractSelf')} size="md" variant="accent" accent={['#7F9CF5', '#5A67D8']} />
+          </View>
+        ) : null}
+      </Animated.View>
+    );
+  }
   if (view.mustPass) {
     return (
       <Animated.View entering={FadeIn} style={styles.actions}>
@@ -346,6 +378,8 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 440, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
+  moonTitle: { color: colors.gold, fontSize: 15, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
+  moonRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' },
   moon: { color: colors.gold, fontSize: 15, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   cell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 15 },

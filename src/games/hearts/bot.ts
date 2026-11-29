@@ -1,5 +1,5 @@
 import { rankOf, RANKS, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import { cardPoints, heartsEngine, legalCards, pointsPerSeat, QUEEN, winningIndex, type HeartsAction, type HeartsState } from './engine';
+import { cardPoints, decideWinner, heartsEngine, MOON_POINTS, type MoonScoring, legalCards, pointsPerSeat, QUEEN, winningIndex, type HeartsAction, type HeartsState } from './engine';
 
 const strength = (c: Card) => RANKS.indexOf(rankOf(c));
 const byHigh = (a: Card, b: Card) => strength(b) - strength(a);
@@ -104,12 +104,32 @@ function choosePlay(s: HeartsState, seat: number): Card {
   return highest(bySuit[0]);
 }
 
+/**
+ * Moon shooter's choice: take the option that wins the game outright, avoid one that ends it
+ * with someone else winning, otherwise the one that leaves us furthest ahead of the best opponent.
+ */
+export function chooseMoon(scores: readonly number[], seat: number, target: number): MoonScoring {
+  const options: MoonScoring[] = ['addOthers', 'subtractSelf'];
+  const after = (o: MoonScoring) => scores.map((v, i) => v + (o === 'addOthers' ? (i === seat ? 0 : MOON_POINTS) : i === seat ? -MOON_POINTS : 0));
+  const rate = (o: MoonScoring) => {
+    const sc = after(o);
+    const w = decideWinner(sc, target);
+    if (w === seat) return 10000;
+    if (w !== null || sc.some((v) => v >= target)) return -10000 + lead(sc);
+    return lead(sc);
+  };
+  const lead = (sc: number[]) => Math.min(...sc.filter((_, i) => i !== seat)) - sc[seat];
+  return rate('addOthers') >= rate('subtractSelf') ? options[0] : options[1];
+}
+
 export function heartsBot(s: HeartsState, seat: number): HeartsAction {
   switch (s.phase) {
     case 'passing':
       return { type: 'pass', cards: choosePass(s.hands[seat]) };
     case 'playing':
       return { type: 'play', card: choosePlay(s, seat) };
+    case 'moonChoice':
+      return { type: 'moon', choice: chooseMoon(s.scores, seat, s.config.targetScore) };
     default: {
       const legal = heartsEngine.legalActions(s, seat);
       if (!legal.length) throw new Error(`Bot has no legal action for seat ${seat}`);
@@ -120,6 +140,7 @@ export function heartsBot(s: HeartsState, seat: number): HeartsAction {
 
 export function heartsBotDelay(s: HeartsState): number {
   if (s.phase === 'roundOver') return 2500;
+  if (s.phase === 'moonChoice') return 1500;
   if (s.phase === 'passing') return 900;
   return 550 + (s.trick.length === 3 ? 350 : 0);
 }

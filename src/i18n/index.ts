@@ -276,6 +276,10 @@ const en = {
   ruleMoon: 'Shooting the moon',
   ruleMoonOthers: 'Others +26',
   ruleMoonSelf: 'Shooter −26',
+  ruleMoonChoice: "Shooter's choice",
+  hrMoonChoose: 'You shot the moon! 🌙 How do you score it?',
+  hrMoonWaiting: '{name} shot the moon 🌙 and is choosing…',
+  hrMoonMinus: 'Me −26',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -554,6 +558,10 @@ const ar: Record<StringKey, string> = {
   ruleMoon: 'أكل كل النقاط',
   ruleMoonOthers: 'الباقين +٢٦',
   ruleMoonSelf: 'اللي أكلها −٢٦',
+  ruleMoonChoice: 'اللي أكلها يختار',
+  hrMoonChoose: 'أكلت كل النقاط! 🌙 كيف تبي تحسبها؟',
+  hrMoonWaiting: '{name} أكل كل النقاط 🌙 ويختار…',
+  hrMoonMinus: 'أنا −٢٦',
 };
 
 export type Lang = 'en' | 'ar';
