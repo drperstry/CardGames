@@ -277,3 +277,5 @@ const styles = StyleSheet.create({
  * of the number inside Arabic (RTL) text.
  */
 export const signed = (n: number) => `‎${n > 0 ? `+${n}` : String(n)}`;
+/** A plain score; negative numbers keep the minus in front in Arabic (left-to-right mark). */
+export const num = (n: number) => (n < 0 ? `\u200E${n}` : String(n));

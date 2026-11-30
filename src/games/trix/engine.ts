@@ -81,6 +81,17 @@ export interface DealSummary {
   scoresAfter: number[];
 }
 
+/** The deal history split into kingdoms (consecutive deals with the same owner), in play order. */
+export function kingdomsOf(history: readonly DealSummary[]): DealSummary[][] {
+  const out: DealSummary[][] = [];
+  for (const d of history) {
+    const last = out[out.length - 1];
+    if (last && last[0].owner === d.owner) last.push(d);
+    else out.push([d]);
+  }
+  return out;
+}
+
 export type TrixPhase = 'choose' | 'throwIn' | 'doubling' | 'playing' | 'dealOver' | 'gameOver';
 
 export interface TrixState {

@@ -4,6 +4,7 @@ import { trixBot } from '../bot';
 import {
   COMPLEX_CONTRACTS,
   CONTRACTS,
+  kingdomsOf,
   qualifiesForThrowIn,
   totalDeals,
   legalTrickCards,
@@ -257,5 +258,28 @@ describe('forced penalty discard (pagat variation)', () => {
     const g = playGame(4, { forcedDiscard: true });
     expect(g.history).toHaveLength(20);
     expect(g.scores.reduce((x, y) => x + y, 0)).toBe(0);
+  });
+});
+
+describe('score sheet (kingdomsOf)', () => {
+  it('splits a full game into 4 kingdoms of 5 contracts, last totals = final scores', () => {
+    const s = playGame(7);
+    const ks = kingdomsOf(s.history);
+    expect(ks).toHaveLength(4);
+    for (const k of ks) {
+      expect(k).toHaveLength(5);
+      expect(new Set(k.map((d) => d.owner)).size).toBe(1);
+      expect(new Set(k.map((d) => d.contract)).size).toBe(5);
+    }
+    expect(new Set(ks.map((k) => k[0].owner)).size).toBe(4);
+    expect(ks[3][4].scoresAfter).toEqual(s.scores);
+  });
+  it('Complex: kingdoms of Complex + Trix', () => {
+    const ks = kingdomsOf(playGame(8, { complex: true }).history);
+    expect(ks).toHaveLength(4);
+    for (const k of ks) expect(k.map((d) => d.contract).sort()).toEqual(['complex', 'trix']);
+  });
+  it('empty history → no kingdoms', () => {
+    expect(kingdomsOf([])).toEqual([]);
   });
 });

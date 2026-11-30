@@ -5,24 +5,15 @@ import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RANKS, SUIT_SYMBOL, suitOf, rankOf, type Card, type Suit } from '../../engine/cards';
-import { teamScores, type Contract, type TrixAction, type TrixView } from '../../games/trix/engine';
-import { t, tf, useLang, type StringKey } from '../../i18n';
+import { teamScores, type TrixAction, type TrixView } from '../../games/trix/engine';
+import { t, tf, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { POS, SeatBadge, TrickArea, useLingeringTrick, FeltTable, signed } from '../table/shared';
+import { POS, SeatBadge, TrickArea, useLingeringTrick, FeltTable, num, signed } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 import { AppModal } from '../AppModal';
-
-const CONTRACT_KEY: Record<Contract, StringKey> = {
-  king: 'trixKing',
-  queens: 'trixQueens',
-  diamonds: 'trixDiamonds',
-  ltoosh: 'trixLtoosh',
-  trix: 'trixTrix',
-  complex: 'trixComplex',
-};
-const CONTRACT_ICON: Record<Contract, string> = { king: 'K♥', queens: 'Q', diamonds: '♦', ltoosh: '✋', trix: 'J', complex: 'K♥Q♦' };
+import { CONTRACT_ICON, CONTRACT_KEY, TrixScoreSheet, TrixSheetGrid } from './TrixScoreSheet';
 
 export interface TrixTableProps {
   view: TrixView;
@@ -40,6 +31,8 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
   const myTurn = view.turn === me && view.legal.length > 0;
   const trick = useLingeringTrick(view);
   const name = (s: number) => seats[s]?.name || `#${s + 1}`;
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const summaryShown = !!view.lastDeal && (view.phase === 'dealOver' || view.phase === 'gameOver');
 
   const wasMyTurn = useRef(false);
   useEffect(() => {
@@ -58,10 +51,16 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
         <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
-        <View style={styles.myScore}>
+        <Pressable
+          onPress={() => setSheetOpen(true)}
+          style={({ pressed }) => [styles.myScore, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('scoreSheet')}
+        >
           <Text style={styles.myScoreLabel}>{view.partners ? t('us') : t('you')}</Text>
-          <Text style={styles.myScoreValue}>{view.partners ? teamScores(view.scores)[me % 2] : view.scores[me]}</Text>
-        </View>
+          <Text style={styles.myScoreValue}>{num(view.partners ? teamScores(view.scores)[me % 2] : view.scores[me])}</Text>
+          <Text style={styles.sheetIcon}>📋</Text>
+        </Pressable>
         <View style={styles.contract}>
           <Text style={styles.contractText} numberOfLines={1}>
             {view.contract ? t(CONTRACT_KEY[view.contract]) : t('chooseContract')}
@@ -88,7 +87,7 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
               count={view.handCounts[seat]}
               isTurn={view.turn === seat && view.phase !== 'dealOver'}
               isDealer={view.owner === seat}
-              lastBid={String(view.scores[seat])}
+              lastBid={num(view.scores[seat])}
               shownCards={exposedBy(seat)}
               isDeclarer={false}
             />
@@ -120,6 +119,8 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
       <Actions view={view} myTurn={myTurn} onAction={onAction} name={name} />
       <Hand view={view} myTurn={myTurn} onAction={onAction} />
       <DealSummary view={view} onAction={onAction} onLeave={onLeave} name={name} />
+      {/* While the summary is up the sheet shows inside it (iOS can't stack two sibling modals). */}
+      <TrixScoreSheet visible={sheetOpen && !summaryShown} onClose={() => setSheetOpen(false)} history={view.history} seat={me} partners={view.partners} name={name} />
     </Backdrop>
   );
 }
@@ -274,11 +275,13 @@ function Hand({ view, myTurn, onAction }: { view: TrixView; myTurn: boolean; onA
 }
 
 function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onAction: (a: TrixAction) => void; onLeave: () => void; name: (s: number) => string }) {
+  const [sheet, setSheet] = useState(false);
   const d = view.lastDeal;
   if (!d) return null;
   const visible = view.phase === 'dealOver' || view.phase === 'gameOver';
   const canDeal = view.legal.some((a) => a.type === 'nextDeal');
   const order = [0, 1, 2, 3].sort((a, b) => view.scores[b] - view.scores[a]);
+  const showSheet = sheet && view.history.length > 0;
   return (
     <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
@@ -289,22 +292,29 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
               ? `${view.winners.map(name).join(' & ')} ${t('winner')}`
               : `${t(CONTRACT_KEY[d.contract])} · ${name(d.owner)}`}
           </Text>
-          <ScrollView style={{ maxHeight: 300 }}>
-            {order.map((s) => (
-              <View key={s} style={styles.sheetRow}>
-                <Text style={[styles.cell, styles.label, s === view.seat && { color: colors.goldSoft }]} numberOfLines={1}>
-                  {name(s)}
+          {showSheet ? (
+            <TrixSheetGrid history={view.history} seat={view.seat} partners={view.partners} name={name} maxHeight={300} />
+          ) : (
+            <ScrollView style={{ maxHeight: 300 }}>
+              {order.map((s) => (
+                <View key={s} style={styles.sheetRow}>
+                  <Text style={[styles.cell, styles.label, s === view.seat && { color: colors.goldSoft }]} numberOfLines={1}>
+                    {name(s)}
+                  </Text>
+                  <Text style={[styles.cell, { color: d.points[s] < 0 ? colors.them : d.points[s] > 0 ? colors.us : colors.text }]}>{signed(d.points[s])}</Text>
+                  <Text style={[styles.cell, styles.big]}>{num(view.scores[s])}</Text>
+                </View>
+              ))}
+              {view.partners ? (
+                <Text style={styles.waitText}>
+                  {t('us')} {num(teamScores(view.scores)[view.seat % 2])} · {t('them')} {num(teamScores(view.scores)[1 - (view.seat % 2)])}
                 </Text>
-                <Text style={[styles.cell, { color: d.points[s] < 0 ? colors.them : d.points[s] > 0 ? colors.us : colors.text }]}>{signed(d.points[s])}</Text>
-                <Text style={[styles.cell, styles.big]}>{view.scores[s]}</Text>
-              </View>
-            ))}
-            {view.partners ? (
-              <Text style={styles.waitText}>
-                {t('us')} {teamScores(view.scores)[view.seat % 2]} · {t('them')} {teamScores(view.scores)[1 - (view.seat % 2)]}
-              </Text>
-            ) : null}
-          </ScrollView>
+              ) : null}
+            </ScrollView>
+          )}
+          <Pressable onPress={() => setSheet((x) => !x)} style={({ pressed }) => [styles.sheetToggle, pressed && { opacity: 0.75 }]} accessibilityRole="button">
+            <Text style={styles.sheetToggleText}>{showSheet ? `↩ ${t('trixThisDeal')}` : `📋 ${t('scoreSheet')}`}</Text>
+          </Pressable>
           {view.phase === 'gameOver' ? (
             <GameButton label={t('backHome')} onPress={onLeave} size="lg" style={{ marginTop: 16 }} />
           ) : canDeal ? (
@@ -328,6 +338,9 @@ const styles = StyleSheet.create({
   myScore: { flexDirection: 'row', alignItems: 'baseline', gap: 6, borderWidth: 1.5, borderColor: colors.us, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: colors.panel },
   myScoreLabel: { color: colors.us, fontWeight: '700', fontSize: 13 },
   myScoreValue: { color: colors.text, fontWeight: '800', fontSize: 18 },
+  sheetIcon: { fontSize: 12 },
+  sheetToggle: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.panelBorder },
+  sheetToggleText: { color: colors.goldSoft, fontWeight: '700', fontSize: 13 },
   contract: { flex: 1, alignItems: 'flex-end' },
   contractText: { color: colors.gold, fontWeight: '800', fontSize: 15 },
   contractSub: { color: colors.textDim, fontSize: 11 },
