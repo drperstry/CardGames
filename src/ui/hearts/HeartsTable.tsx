@@ -10,7 +10,7 @@ import type { SeatInfo } from '../../net/protocol';
 import { AppModal } from '../AppModal';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick, signed } from '../table/shared';
+import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick, signed, num } from '../table/shared';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
 
@@ -49,7 +49,7 @@ export function HeartsTable({ view, seats, onAction, onLeave }: HeartsTableProps
   const bubble = (seat: number): string => {
     if (view.phase === 'passing') return view.passed[seat] ? `✓ ${t('hrPassed')}` : String(view.scores[seat]);
     const tk = view.taken[seat];
-    return tk > 0 && view.phase === 'playing' ? `${view.scores[seat]} · +${tk}♥` : String(view.scores[seat]);
+    return tk > 0 && view.phase === 'playing' ? `${num(view.scores[seat])} · +${tk}♥` : num(view.scores[seat]);
   };
 
   const passTo = passTarget(me, view.passDir);
@@ -62,7 +62,7 @@ export function HeartsTable({ view, seats, onAction, onLeave }: HeartsTableProps
         </Pressable>
         <View style={styles.myScore} accessibilityLabel={`${t('you')} ${view.scores[me]}`}>
           <Text style={styles.myScoreLabel}>{t('you')}</Text>
-          <Text style={styles.myScoreValue}>{view.scores[me]}</Text>
+          <Text style={styles.myScoreValue}>{num(view.scores[me])}</Text>
           {view.phase === 'playing' && view.taken[me] > 0 ? <Text style={styles.myTaken}>+{view.taken[me]}♥</Text> : null}
         </View>
         <View style={styles.contract}>
@@ -298,7 +298,7 @@ function Summary({ view, onAction, onLeave, name }: { view: HeartsView; onAction
                 {name(s)}
               </Text>
               <Text style={[styles.cell, { color: r.deltas[s] > 0 ? colors.them : r.deltas[s] < 0 ? colors.us : colors.text }]}>{signed(r.deltas[s])}</Text>
-              <Text style={[styles.cell, styles.big]}>{view.scores[s]}</Text>
+              <Text style={[styles.cell, styles.big]}>{num(view.scores[s])}</Text>
             </View>
           ))}
 

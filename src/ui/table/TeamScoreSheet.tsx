@@ -5,7 +5,7 @@ import { AppModal } from '../AppModal';
 import { GameButton } from '../kit';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
-import { signed } from './shared';
+import { num, signed } from './shared';
 
 /** One deal on a partnership score sheet. Points/running are [us, them]. */
 export interface TeamSheetRow {
@@ -92,8 +92,8 @@ export function TeamScoreSheet({
           <View style={[styles.row, styles.totalRow]}>
             <Text style={[styles.num, styles.head]} />
             <Text style={[styles.desc, styles.head]}>{t('total')}</Text>
-            <Text style={[styles.score, styles.big, { color: colors.us }]}>{totals[0]}</Text>
-            <Text style={[styles.score, styles.big, { color: colors.them }]}>{totals[1]}</Text>
+            <Text style={[styles.score, styles.big, { color: colors.us }]}>{num(totals[0])}</Text>
+            <Text style={[styles.score, styles.big, { color: colors.them }]}>{num(totals[1])}</Text>
           </View>
           <GameButton label={t('done')} onPress={onClose} size="md" style={{ marginTop: 14 }} />
         </View>

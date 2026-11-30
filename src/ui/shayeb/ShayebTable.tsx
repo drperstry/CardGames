@@ -11,7 +11,7 @@ import { AppModal } from '../AppModal';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { cardName, CardBack, PlayingCard } from '../PlayingCard';
 import { playSound } from '../sound';
-import { FeltTable, POS, SeatBadge, useTimer, type Pos } from '../table/shared';
+import { FeltTable, POS, SeatBadge, num, useTimer, type Pos } from '../table/shared';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
 
@@ -54,7 +54,7 @@ export function ShayebTable({ view, seats, onAction, onLeave }: ShayebTableProps
           <Text style={styles.myScoreLabel}>{t('you')}</Text>
           <Text style={styles.myScoreValue}>
             {view.scoring === 'penalty' ? '⚠ ' : ''}
-            {view.scores[me]}
+            {num(view.scores[me])}
           </Text>
         </View>
         <View style={{ flex: 1 }} />
@@ -67,7 +67,7 @@ export function ShayebTable({ view, seats, onAction, onLeave }: ShayebTableProps
         {[1, 2, 3].map((offset) => {
           const seat = (me + offset) % 4;
           const place = view.out.indexOf(seat);
-          const bubble = place >= 0 ? `${MEDALS[place] ?? ''} ${t('sySafe')}` : `${view.scoring === 'penalty' ? '⚠ ' : '★ '}${view.scores[seat]}`;
+          const bubble = place >= 0 ? `${MEDALS[place] ?? ''} ${t('sySafe')}` : `${view.scoring === 'penalty' ? '⚠ ' : '★ '}${num(view.scores[seat])}`;
           return (
             <SeatBadge
               key={seat}
@@ -389,8 +389,8 @@ function Summary({
                     {seat === r.shayeb ? '👴 ' : `${MEDALS[place] ?? ''} `}
                     {name(seat)}
                   </Text>
-                  <Text style={[styles.cell, r.points[seat] === 0 && styles.dim]}>{r.points[seat]}</Text>
-                  <Text style={[styles.cell, styles.big]}>{view.scores[seat]}</Text>
+                  <Text style={[styles.cell, r.points[seat] === 0 && styles.dim]}>{num(r.points[seat])}</Text>
+                  <Text style={[styles.cell, styles.big]}>{num(view.scores[seat])}</Text>
                 </View>
               );
             })}

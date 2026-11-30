@@ -71,7 +71,7 @@ export function ScoreChip({ label, value, color, tricks }: { label: string; valu
     <View style={[styles.chip, { borderColor: color }]}>
       <View style={[styles.chipDot, { backgroundColor: color }]} />
       <Text style={[styles.chipLabel, { color }]}>{label}</Text>
-      <Text style={styles.chipValue}>{value}</Text>
+      <Text style={styles.chipValue}>{num(value)}</Text>
       {tricks !== null ? (
         <View style={styles.chipTricksPill}>
           <Text style={styles.chipTricks}>🂠 {tricks}</Text>

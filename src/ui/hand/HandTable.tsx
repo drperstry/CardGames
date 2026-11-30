@@ -12,7 +12,7 @@ import type { SeatInfo } from '../../net/protocol';
 import { AppModal } from '../AppModal';
 import { Avatar, Backdrop, Confetti, GameButton } from '../kit';
 import { cardName, PlayingCard } from '../PlayingCard';
-import { FeltTable, TimerBar, useTimer } from '../table/shared';
+import { FeltTable, TimerBar, num, signed, useTimer } from '../table/shared';
 import { Text } from '../Text';
 import { colors, glow, radius, SEAT_COLORS, shadow } from '../theme';
 
@@ -184,7 +184,7 @@ export function HandTable({ view, seats, onAction, onLeave }: HandTableProps) {
         </Pressable>
         <View style={styles.myScore} accessibilityLabel={`${t('you')} ${view.scores[me]}`}>
           <Text style={styles.myScoreLabel}>{t('you')}</Text>
-          <Text style={styles.myScoreValue}>{view.scores[me]}</Text>
+          <Text style={styles.myScoreValue}>{num(view.scores[me])}</Text>
           {opened ? <Text style={styles.openTick}>✓</Text> : null}
         </View>
         <View style={{ flex: 1 }} />
@@ -376,7 +376,7 @@ function Opponent({ seat, info, view }: { seat: number; info?: SeatInfo; view: H
             🂠{view.handCounts[seat]}
           </Text>
           <Text style={styles.oppScore} numberOfLines={1}>
-            {view.scores[seat]}
+            {num(view.scores[seat])}
           </Text>
         </View>
         <TimerBar seat={seat} width={60} />
@@ -516,7 +516,7 @@ function Summary({
                         .map((c, i) => <HCardView key={c} card={c} ctx={ctx} width={20} style={{ marginLeft: i ? -8 : 0 }} />)
                     )}
                   </View>
-                  <Text style={[styles.resultPts, r.points[p] < 0 && { color: colors.us }]}>{r.points[p] > 0 ? `+${r.points[p]}` : r.points[p]}</Text>
+                  <Text style={[styles.resultPts, r.points[p] < 0 && { color: colors.us }]}>{signed(r.points[p])}</Text>
                 </View>
               ))}
             </View>
@@ -560,7 +560,7 @@ function ScoreSheet({ view, seats, order }: { view: HandView; seats: SeatInfo[];
             </Text>
             {order.map((p) => (
               <Text key={p} style={[styles.sheetCell, h.winner === p && { color: colors.us, fontWeight: '900' }]}>
-                {h.points[p]}
+                {num(h.points[p])}
               </Text>
             ))}
           </View>
@@ -570,7 +570,7 @@ function ScoreSheet({ view, seats, order }: { view: HandView; seats: SeatInfo[];
         <Text style={[styles.sheetCell, styles.sheetRound]}>Σ</Text>
         {order.map((p) => (
           <Text key={p} style={[styles.sheetCell, styles.sheetTotalText]}>
-            {view.scores[p]}
+            {num(view.scores[p])}
           </Text>
         ))}
       </View>

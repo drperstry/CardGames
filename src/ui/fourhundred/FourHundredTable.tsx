@@ -9,7 +9,7 @@ import { t, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick, signed } from '../table/shared';
+import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick, signed, num } from '../table/shared';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
 import { AppModal } from '../AppModal';
@@ -126,9 +126,9 @@ function TeamScore({ label, color, a, b, target }: { label: string; color: strin
     <View style={[styles.teamChip, { borderColor: color }]} accessibilityLabel={`${label} ${a} ${b}`}>
       <View style={[styles.chipDot, { backgroundColor: color }]} />
       <Text style={[styles.chipLabel, { color }]}>{label}</Text>
-      <Text style={[styles.chipValue, { color: hot(a), opacity: a > 0 ? 1 : 0.75 }]}>{a}</Text>
+      <Text style={[styles.chipValue, { color: hot(a), opacity: a > 0 ? 1 : 0.75 }]}>{num(a)}</Text>
       <Text style={styles.chipSep}>·</Text>
-      <Text style={[styles.chipValue, { color: hot(b), opacity: b > 0 ? 1 : 0.75 }]}>{b}</Text>
+      <Text style={[styles.chipValue, { color: hot(b), opacity: b > 0 ? 1 : 0.75 }]}>{num(b)}</Text>
     </View>
   );
 }
