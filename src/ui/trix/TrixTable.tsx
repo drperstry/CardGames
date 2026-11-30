@@ -10,7 +10,7 @@ import { t, tf, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { POS, SeatBadge, TrickArea, useLingeringTrick, FeltTable } from '../table/shared';
+import { POS, SeatBadge, TrickArea, useLingeringTrick, FeltTable, signed } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 import { AppModal } from '../AppModal';
 
@@ -279,7 +279,6 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
   const visible = view.phase === 'dealOver' || view.phase === 'gameOver';
   const canDeal = view.legal.some((a) => a.type === 'nextDeal');
   const order = [0, 1, 2, 3].sort((a, b) => view.scores[b] - view.scores[a]);
-  const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
   return (
     <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>

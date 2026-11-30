@@ -60,3 +60,13 @@ A player who takes fewer **loses** the same value.
 4. Not implemented (mentioned only by Wikipedia): redeal for a hand with no court cards, claiming the
    remaining tricks, partner-communication penalties, playing on to 51 when two opponents both reach 41.
 5. pagat's Syrian base game (bids from 1, 1–6 at face value, 7+ doubled) is not offered yet.
+
+## Bot (implementation notes)
+- Bidding: individual trick estimate; the dealer lifts the last bid to save the deal only when it is within reach.
+- Play, level "Strong" (default): card counting with the shared tracker (`src/engine/tracker.ts`) — knows
+  voids and outstanding cards, cashes winners only when no later opponent can beat or ruff them, draws
+  trumps while the opponents may still hold some and our side still needs tricks, leads into the partner's
+  void when the partner still needs tricks, and only fights for a trick when it helps its own bid or can
+  break an opponent's. Level "Easy" is the original play without card memory.
+- Measured: +0.34 ± 0.05 points per deal per team for Strong vs. Easy over 3000 paired deals (same cards,
+  teams swapped).

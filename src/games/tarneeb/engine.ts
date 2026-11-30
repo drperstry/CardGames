@@ -83,6 +83,9 @@ export interface TarneebRoundSummary {
   kaboot: boolean;
   awarded: [number, number];
   scoresAfter: [number, number];
+  /** Who dealt and the auction in order — for the score sheet. */
+  dealer: number;
+  bids: BidEntry[];
 }
 
 export type TarneebPhase = 'bidding' | 'trump' | 'playing' | 'roundOver' | 'gameOver';
@@ -384,7 +387,7 @@ function finishRound(s: TarneebState): TarneebState {
   const { seat: bidder, bid } = s.high!;
   const r = scoreTarneebRound(bid, team(bidder), tricks, s.config, s.doubled);
   const scores: [number, number] = [s.scores[0] + r.awarded[0], s.scores[1] + r.awarded[1]];
-  const summary: TarneebRoundSummary = { round: s.round, bidder, bid, trump: s.trump!, mult: s.doubled, tricks, ...r, scoresAfter: scores };
+  const summary: TarneebRoundSummary = { round: s.round, bidder, bid, trump: s.trump!, mult: s.doubled, tricks, ...r, scoresAfter: scores, dealer: s.dealer, bids: s.bids };
   let winnerTeam: number | null = null;
   const reached = scores.map((x) => x >= s.config.targetScore);
   if ((reached[0] || reached[1]) && scores[0] !== scores[1]) winnerTeam = scores[0] > scores[1] ? 0 : 1;

@@ -126,6 +126,11 @@ describe('full games with bots', () => {
         const r = s.lastRound!;
         expect(r.tricks[0] + r.tricks[1]).toBe(13);
         expect(r.scoresAfter).toEqual(s.scores);
+        // The score sheet keeps who dealt and the whole auction; the last number bid is the contract.
+        expect(r.dealer).toBe(prev.dealer);
+        expect(r.bids).toEqual(prev.bids);
+        const lastBid = [...r.bids].reverse().find((b) => typeof b.bid === 'number')!;
+        expect([lastBid.seat, lastBid.bid]).toEqual([r.bidder, r.bid]);
       }
     }
     expect(s.phase).toBe('gameOver');

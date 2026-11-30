@@ -271,3 +271,9 @@ const styles = StyleSheet.create({
   feltInnerRing: { position: 'absolute', top: 10, bottom: 10, left: 10, right: 10, borderRadius: 136, borderWidth: 1.5, borderColor: 'rgba(242, 193, 78, 0.22)' },
   feltLogo: { position: 'absolute', bottom: '18%', color: 'rgba(255,255,255,0.08)', fontSize: 26, letterSpacing: 6 },
 });
+
+/**
+ * "+8" / "-7" for score changes. Starts with a left-to-right mark so the sign stays in front
+ * of the number inside Arabic (RTL) text.
+ */
+export const signed = (n: number) => `‎${n > 0 ? `+${n}` : String(n)}`;

@@ -10,9 +10,10 @@ import { t, tf, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard, suitName } from '../PlayingCard';
-import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, FeltTable } from '../table/shared';
+import { POS, ScoreChip, SeatBadge, TrickArea, useLingeringTrick, FeltTable, signed } from '../table/shared';
 import { colors, radius, shadow } from '../theme';
 import { AppModal } from '../AppModal';
+import { TarneebScoreSheet, tarneebBidLabel } from './TarneebScoreSheet';
 
 export interface TarneebTableProps {
   view: TarneebView;
@@ -35,6 +36,7 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
   const myTurn = view.turn === me && view.legal.length > 0;
   const myTeam = team(me);
   const trick = useLingeringTrick(view);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const wasMyTurn = useRef(false);
   useEffect(() => {
@@ -45,11 +47,7 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
   const bubble = (seat: number): string | null => {
     if (view.phase !== 'bidding') return null;
     const b = [...view.bids].reverse().find((x) => x.seat === seat);
-    if (!b) return null;
-    if (b.bid === 'pass') return t('pass');
-    if (b.bid === 'double') return `${t('double')} ×2`;
-    if (b.bid === 'redouble') return `${t('redouble')} ×4`;
-    return b.suit ? `${b.bid}${denomText(b.suit)}` : String(b.bid);
+    return b ? tarneebBidLabel(b) : null;
   };
 
   return (
@@ -58,10 +56,10 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
         <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
-        <View style={styles.scores}>
+        <Pressable style={styles.scores} onPress={() => setSheetOpen(true)} accessibilityRole="button" accessibilityLabel={t('scoreSheet')}>
           <ScoreChip label={t('us')} value={view.scores[myTeam]} color={colors.us} tricks={view.phase === 'playing' ? view.tricksWon[myTeam] : null} />
           <ScoreChip label={t('them')} value={view.scores[1 - myTeam]} color={colors.them} tricks={view.phase === 'playing' ? view.tricksWon[1 - myTeam] : null} />
-        </View>
+        </Pressable>
         <View style={styles.contract}>
           {view.high && view.trump ? (
             <Text style={styles.contractText}>
@@ -115,7 +113,10 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
 
       <Actions view={view} myTurn={myTurn} onAction={onAction} seats={seats} />
       <Hand view={view} myTurn={myTurn} onAction={onAction} />
-      <Summary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} />
+      <Summary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} seats={seats} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen} />
+      {view.phase !== 'roundOver' && view.phase !== 'gameOver' ? (
+        <TarneebScoreSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} history={view.history} seats={seats} myTeam={myTeam} targetScore={view.targetScore} />
+      ) : null}
     </Backdrop>
   );
 }
@@ -311,12 +312,16 @@ function Summary({
   onAction,
   onLeave,
   seats,
+  sheetOpen,
+  setSheetOpen,
 }: {
   view: TarneebView;
   myTeam: number;
   onAction: (a: TarneebAction) => void;
   onLeave: () => void;
   seats: SeatInfo[];
+  sheetOpen: boolean;
+  setSheetOpen: (open: boolean) => void;
 }) {
   const r = view.lastRound;
   if (!r) return null;
@@ -357,6 +362,9 @@ function Summary({
             <Text style={[styles.cell, styles.big]}>{view.scores[myTeam]}</Text>
             <Text style={[styles.cell, styles.big]}>{view.scores[1 - myTeam]}</Text>
           </View>
+          <Pressable onPress={() => setSheetOpen(true)} style={styles.sheetLink} accessibilityRole="button">
+            <Text style={styles.sheetLinkText}>📋 {t('scoreSheet')}</Text>
+          </Pressable>
           {view.phase === 'gameOver' ? (
             <GameButton label={t('backHome')} onPress={onLeave} size="lg" style={{ marginTop: 16 }} />
           ) : canDeal ? (
@@ -368,11 +376,11 @@ function Summary({
           )}
         </View>
       </View>
+      <TarneebScoreSheet visible={visible && sheetOpen} onClose={() => setSheetOpen(false)} history={view.history} seats={seats} myTeam={myTeam} targetScore={view.targetScore} />
     </AppModal>
   );
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.felt },
@@ -425,5 +433,7 @@ const styles = StyleSheet.create({
   label: { color: colors.textDim },
   big: { fontSize: 22, fontWeight: '900', color: colors.goldSoft },
   primary: { marginTop: 16, backgroundColor: colors.gold, borderRadius: radius.pill, paddingVertical: 13, alignItems: 'center' },
+  sheetLink: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.glass },
+  sheetLinkText: { color: colors.goldSoft, fontWeight: '700', fontSize: 14 },
   primaryText: { color: colors.ink, fontWeight: '800', fontSize: 16 },
 });

@@ -9,7 +9,7 @@ import { t, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
-import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick } from '../table/shared';
+import { FeltTable, POS, SeatBadge, TrickArea, useLingeringTrick, signed } from '../table/shared';
 import { Text } from '../Text';
 import { colors, radius, shadow } from '../theme';
 import { AppModal } from '../AppModal';
@@ -294,7 +294,6 @@ function Summary({
   );
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 const styles = StyleSheet.create({
   scoreBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 8 },
