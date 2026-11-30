@@ -29,7 +29,10 @@ export interface GameDef {
   /** Whether the players form partnerships (team = seat % 2) for this config; default true. */
   teamsFor?: (config: any) => boolean;
   engine: GameEngine<any, any, any, any>;
-  bot: (state: any, seat: number) => any;
+  /** `level` is passed only to games with `botLevels`. */
+  bot: (state: any, seat: number, level?: 'easy' | 'normal') => any;
+  /** The bot has an easy (basic) and a normal (card-counting) level. */
+  botLevels?: boolean;
   botDelayMs?: (state: any, seat: number) => number;
   botInterrupt?: (state: any, seat: number) => any | null;
   /** Engine config for a new table (house rules from settings). */
@@ -42,6 +45,7 @@ export const GAME_DEFS: Record<string, GameDef> = {
     seatCount: 4,
     engine: balootEngine,
     bot: balootBot,
+    botLevels: true,
     botDelayMs: balootBotDelay,
     botInterrupt: balootBotInterrupt,
     config: () => ({ ...getSettings().baloot }),
@@ -51,6 +55,7 @@ export const GAME_DEFS: Record<string, GameDef> = {
     seatCount: 4,
     engine: tarneebEngine,
     bot: tarneebBot,
+    botLevels: true,
     botDelayMs: tarneebBotDelay,
     config: () => {
       // Only send the rules that apply to the chosen variant (they are shown to everyone at the table).
@@ -72,6 +77,7 @@ export const GAME_DEFS: Record<string, GameDef> = {
     seatCount: 4,
     engine: fourHundredEngine,
     bot: fourHundredBot,
+    botLevels: true,
     botDelayMs: fourHundredBotDelay,
     config: () => ({ ...getSettings().fourhundred }),
   },

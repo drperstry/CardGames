@@ -40,12 +40,17 @@ function newHostSession(gameId: string) {
   const config = def.config();
   return new HostSession(def.engine, config, randomSeed(), {
     seatCount: seatsFor(def, config),
-    bot: def.bot,
+    bot: def.botLevels ? (s: any, seat: number) => def.bot(s, seat, st.botLevel) : def.bot,
     botDelayMs: def.botDelayMs,
     botInterrupt: def.botInterrupt,
     turnTimeoutMs: st.turnSeconds * 1000,
     botSpeed: BOT_SPEED_FACTOR[st.botSpeed],
-    rules: { ...(config as MatchRules), turnSeconds: st.turnSeconds, botSpeed: st.botSpeed },
+    rules: {
+      ...(config as MatchRules),
+      turnSeconds: st.turnSeconds,
+      botSpeed: st.botSpeed,
+      ...(def.botLevels ? { botLevel: st.botLevel } : {}),
+    },
   });
 }
 

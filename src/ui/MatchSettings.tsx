@@ -4,7 +4,7 @@ import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, useLang, type StringKey } from '../i18n';
 import type { MatchRules } from '../net/protocol';
-import { updateSettings, useSettings, type BotSpeed } from '../settings';
+import { updateSettings, useSettings, type BotLevel, type BotSpeed } from '../settings';
 import { GameButton } from './kit';
 import { Text } from './Text';
 import { colors, radius } from './theme';
@@ -15,6 +15,10 @@ const SPEEDS: { id: BotSpeed; icon: string; key: StringKey }[] = [
   { id: 'fast', icon: '🐇', key: 'speedFast' },
   { id: 'normal', icon: '🚶', key: 'speedNormal' },
   { id: 'slow', icon: '🐢', key: 'speedSlow' },
+];
+const LEVELS: { id: BotLevel; icon: string; key: StringKey }[] = [
+  { id: 'easy', icon: '🙂', key: 'levelEasy' },
+  { id: 'normal', icon: '🧠', key: 'levelNormal' },
 ];
 
 /** Row of selectable chips. */
@@ -63,6 +67,7 @@ export function MatchSettingsSheet({
   mode,
   onStart,
   onClose,
+  botLevels,
   children,
 }: {
   visible: boolean;
@@ -70,11 +75,13 @@ export function MatchSettingsSheet({
   mode: 'bots' | 'host';
   onStart: () => void;
   onClose: () => void;
+  /** Show the bot skill picker (games whose bot has levels). */
+  botLevels?: boolean;
   children?: ReactNode;
 }) {
   useLang();
   const insets = useSafeAreaInsets();
-  const { turnSeconds, botSpeed } = useSettings();
+  const { turnSeconds, botSpeed, botLevel } = useSettings();
   return (
     <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
@@ -102,6 +109,19 @@ export function MatchSettingsSheet({
             onChange={(v) => updateSettings({ botSpeed: v })}
           />
 
+          {botLevels && (
+            <>
+              <Text style={styles.label}>🎓 {t('botLevel')}</Text>
+              <ChipRow
+                label={t('botLevel')}
+                options={LEVELS.map((l) => ({ id: l.id, label: `${l.icon} ${t(l.key)}` }))}
+                value={botLevel}
+                onChange={(v) => updateSettings({ botLevel: v })}
+              />
+              <Text style={styles.hint}>{t('botLevelHint')}</Text>
+            </>
+          )}
+
           {children}
         </ScrollView>
         <View style={styles.actions}>
@@ -118,6 +138,7 @@ export function MatchSettingsSheet({
 const RULE_LABELS: Record<string, StringKey> = {
   turnSeconds: 'turnTimer',
   botSpeed: 'botSpeed',
+  botLevel: 'botLevel',
   targetScore: 'ruleTarget',
   kingdoms: 'ruleKingdoms',
   allowCheating: 'ruleCheating',
@@ -163,6 +184,7 @@ function ruleValue(key: string, v: string | number | boolean): string {
   if (key === 'players') return String(v);
   if (key === 'turnSeconds') return formatSeconds(Number(v));
   if (key === 'botSpeed') return t(SPEEDS.find((s) => s.id === v)?.key ?? 'speedNormal');
+  if (key === 'botLevel') return t(LEVELS.find((l) => l.id === v)?.key ?? 'levelNormal');
   if (key === 'highBids') return v === 'pagat' ? t('ruleHighPagat') : t('ruleHighJawaker');
   if (key === 'moon') return v === 'subtractSelf' ? t('ruleMoonSelf') : v === 'choice' ? t('ruleMoonChoice') : t('ruleMoonOthers');
   if (key === 'wilds') return v === 'jokers' ? t('wildsJokers') : t('wildsIndicator');

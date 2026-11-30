@@ -458,6 +458,23 @@ describe('waiting room: seats, teams and kicking', () => {
 });
 
 describe('variable player counts (two-player Basra)', () => {
+  it('the registry marks the games whose bots have an easy and a card-counting level', () => {
+    expect(['baloot', 'tarneeb', 'fourhundred'].every((g) => getGameDef(g).botLevels)).toBe(true);
+    expect(['basra', 'hearts', 'spades', 'trix', 'hand', 'shayeb'].some((g) => getGameDef(g).botLevels)).toBe(false);
+    // Both levels give a legal move.
+    for (const g of ['baloot', 'tarneeb', 'fourhundred']) {
+      const def = getGameDef(g);
+      let s = def.engine.init({ firstDealer: 3 }, 11);
+      let plays = 0;
+      while (!def.engine.isOver(s) && plays < 60) {
+        const seat = def.engine.pendingSeats(s)[0];
+        s = def.engine.apply(s, seat, def.bot(s, seat, plays % 2 ? 'easy' : 'normal'));
+        plays++;
+      }
+      expect(plays).toBe(60);
+    }
+  });
+
   it('the registry gives Basra 2 or 4 chairs and teams only with four', () => {
     const def = getGameDef('basra');
     expect(seatsFor(def, { players: 2 })).toBe(2);

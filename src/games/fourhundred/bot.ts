@@ -1,4 +1,5 @@
 import { rankOf, RANKS, suitOf, SUITS, type Card } from '../../engine/cards';
+import { goodLeadForPartnerRuff, isBoss as memBoss, opponentsMayHaveTrumps, secureAgainstLater, trickMemory } from '../../engine/tracker';
 import { beats, fourHundredEngine, legalCards, partner, requiredTotal, team, tricksPerSeat, TRUMP, winningIndex, type FourHundredAction, type FourHundredState } from './engine';
 
 const strength = (c: Card) => RANKS.indexOf(rankOf(c));
@@ -86,14 +87,85 @@ function choosePlay(s: FourHundredState, seat: number): Card {
   return cheapest(cards);
 }
 
-export function fourHundredBot(s: FourHundredState, seat: number): FourHundredAction {
+/**
+ * Card-counting play (shared tracker): knows voids and outstanding cards, so it only cashes
+ * winners the opponents still to play can neither beat nor ruff, stops drawing trumps once
+ * the opponents are out, leads into a partner's void when the partner still needs tricks, and
+ * keeps track of who still needs tricks (extra tricks score nothing in 400, but every trick
+ * taken from an opponent who needs it can break their bid).
+ */
+function choosePlaySmart(s: FourHundredState, seat: number): Card {
+  const hand = s.hands[seat];
+  const cards = legalCards(hand, s.trick);
+  if (cards.length === 1) return cards[0];
+  const m = trickMemory(hand, s.tricks.map((t) => t.plays), s.trick, seat, TRUMP);
+  const won = tricksPerSeat(s.tricks);
+  const bids = s.bids as number[];
+  const need = (x: number) => Math.max(0, bids[x] - won[x]);
+  const mate = partner(seat);
+  const wantTricks = need(seat) > 0;
+  const oppNeed = need((seat + 1) % 4) + need((seat + 3) % 4);
+  const plain = cards.filter((c) => suitOf(c) !== TRUMP);
+  /** Throw-away: lowest card of the shortest plain suit (works towards a void), keeping trumps. */
+  const discard = () => {
+    if (!plain.length) return cheapest(cards);
+    const bySuit = SUITS.map((su) => plain.filter((c) => suitOf(c) === su)).filter((xs) => xs.length);
+    bySuit.sort((a, b) => a.length - b.length || strength(cheapest(a)) - strength(cheapest(b)));
+    const pick = bySuit.find((xs) => !(xs.length === 1 && memBoss(m, xs[0]))) ?? bySuit[0];
+    return cheapest(pick);
+  };
+
+  if (s.trick.length === 0) {
+    const trumps = cards.filter((c) => suitOf(c) === TRUMP);
+    const oppTrumps = opponentsMayHaveTrumps(m);
+    const bossTrump = trumps.find((c) => memBoss(m, c));
+    // Draw the opponents' trumps while our side still needs tricks.
+    if ((wantTricks || need(mate) > 0) && oppTrumps && bossTrump && trumps.length >= 3) return bossTrump;
+    // Cash plain winners nobody can beat or ruff — good for us, and denies the opponents.
+    const sure = plain.filter((c) => memBoss(m, c) && secureAgainstLater(m, c, []));
+    if (sure.length && (wantTricks || oppNeed > 0)) return priciest(sure);
+    // Give a partner who still needs tricks a ruff.
+    if (need(mate) > 0) {
+      const ruffLead = plain.filter((c) => goodLeadForPartnerRuff(m, suitOf(c)));
+      if (ruffLead.length) return cheapest(ruffLead);
+    }
+    // Opponents out of trumps: our boss trumps are winners too.
+    if (!oppTrumps && bossTrump && (wantTricks || oppNeed > 0)) return bossTrump;
+    return discard();
+  }
+
+  const led = suitOf(s.trick[0].card);
+  const w = s.trick[winningIndex(s.trick)];
+  const last = s.trick.length === 3;
+  const mateWinning = w.seat === mate;
+  const follow = () => (suitOf(cards[0]) === led ? cheapest(cards) : discard());
+  if (mateWinning && (last || memBoss(m, w.card) || suitOf(w.card) === TRUMP || secureAgainstLater(m, w.card, s.trick))) {
+    // Partner has it. Overtake only if we need the trick and they don't.
+    if (!(wantTricks && need(mate) === 0)) return follow();
+  }
+  // Is there any point in winning? Our bid, or stopping an opponent who needs it (the current winner or one still to play).
+  const worth = wantTricks || oppNeed > 0;
+  const winners = cards.filter((c) => beats(c, w.card, led));
+  if (winners.length && worth) {
+    const ordered = winners.slice().sort((a, b) => cost(a) - cost(b));
+    if (last) return ordered[0];
+    const secure = suitOf(ordered[0]) === TRUMP ? ordered[0] : ordered.find((c) => secureAgainstLater(m, c, s.trick));
+    if (secure) return secure;
+    if (!mateWinning && suitOf(ordered[0]) === TRUMP && led !== TRUMP) return ordered[0];
+  }
+  return follow();
+}
+
+export type BotLevel = 'easy' | 'normal';
+
+export function fourHundredBot(s: FourHundredState, seat: number, level: BotLevel = 'normal'): FourHundredAction {
   const legal = fourHundredEngine.legalActions(s, seat);
   if (!legal.length) throw new Error(`Bot has no legal action for seat ${seat}`);
   switch (s.phase) {
     case 'bidding':
       return chooseBid(s, seat, legal);
     case 'playing':
-      return { type: 'play', card: choosePlay(s, seat) };
+      return { type: 'play', card: level === 'easy' ? choosePlay(s, seat) : choosePlaySmart(s, seat) };
     default:
       return legal[0];
   }

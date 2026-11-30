@@ -35,6 +35,8 @@ export type HandHouseRules = Pick<HandConfig, 'players' | 'rounds' | 'openMin' |
 export type ShayebHouseRules = Pick<ShayebConfig, 'scoring' | 'rounds' | 'penaltyLimit' | 'autoPairs'>;
 
 export type BotSpeed = 'fast' | 'normal' | 'slow';
+/** Bot skill for games with more than one bot level: 'easy' = basic play, 'normal' = card counting. */
+export type BotLevel = 'easy' | 'normal';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
 
 export interface Settings {
@@ -44,6 +46,7 @@ export interface Settings {
   /** Seconds per turn for human players on tables you start (0 = no limit). */
   turnSeconds: number;
   botSpeed: BotSpeed;
+  botLevel: BotLevel;
   sound: boolean;
   baloot: BalootHouseRules;
   tarneeb: TarneebHouseRules;
@@ -62,6 +65,7 @@ const DEFAULTS: Settings = {
   relayUrl: DEFAULT_RELAY_URL,
   turnSeconds: 30,
   botSpeed: 'normal',
+  botLevel: 'normal',
   sound: true,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
   tarneeb: {

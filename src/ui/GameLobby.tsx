@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '../i18n';
+import { getGameDef } from '../games/registry';
 import { getRelayUrl, hostOnlineTable, joinOnlineTable, setRelayUrl, startBotTable } from '../net/tableStore';
 import { Backdrop, GameButton, Panel } from './kit';
 import { MatchSettingsSheet } from './MatchSettings';
@@ -120,6 +121,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
         mode={sheet ?? 'bots'}
         title={lang === 'ar' ? title.ar : title.en}
         onClose={() => setSheet(null)}
+        botLevels={getGameDef(gameId).botLevels}
         onStart={async () => {
           const mode = sheet;
           setSheet(null);
