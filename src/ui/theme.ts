@@ -40,6 +40,7 @@ export const GAME_ACCENTS: Record<string, readonly [string, string]> = {
   spades: ['#90CDF4', '#2C5282'],
   hearts: ['#FEB2B2', '#C53030'],
   hand: ['#9AE6B4', '#2F855A'],
+  shayeb: ['#FBB6CE', '#975A16'],
   estimation: ['#FBD38D', '#C05621'],
   kout: ['#90CDF4', '#4C51BF'],
 };

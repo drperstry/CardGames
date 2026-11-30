@@ -66,6 +66,9 @@ export class HostSession<State, Action, View, Config = unknown> {
   private turnTimer: unknown = null;
   private turnDeadline: number | null = null;
   private turnArmedSeq = -1;
+  private turnGen = 0;
+  /** Set by a side action (e.g. rearranging your own cards): keep the running turn clock. */
+  private keepTurnTimer = false;
   /** Seat whose move the host just made on timeout (announced once, in the next state). */
   private timedOutSeat: number | null = null;
   private readonly scheduler: Scheduler;
@@ -241,6 +244,7 @@ export class HostSession<State, Action, View, Config = unknown> {
   }
 
   private applyAction(seat: number, action: Action) {
+    const pendingBefore = this.engine.pendingSeats(this.state).join(',');
     try {
       this.state = this.engine.apply(this.state, seat, action);
     } catch (e) {
@@ -248,6 +252,8 @@ export class HostSession<State, Action, View, Config = unknown> {
       throw e;
     }
     this.seq++;
+    // Side actions (not a move) never restart anyone's turn clock, so they can't be used to stall.
+    this.keepTurnTimer = !!this.engine.isSideAction?.(action) && this.engine.pendingSeats(this.state).join(',') === pendingBefore;
     this.opts.onStateChange?.(this.state);
     this.broadcast();
     this.scheduleBots();
@@ -327,18 +333,24 @@ export class HostSession<State, Action, View, Config = unknown> {
   /** (Re)start the turn clock once per state change, for pending seats played by connected humans. */
   private armTurnTimer() {
     const ms = this.opts.turnTimeoutMs ?? 0;
+    if (this.keepTurnTimer && this.turnTimer !== null) {
+      this.keepTurnTimer = false;
+      this.turnArmedSeq = this.seq;
+      return;
+    }
+    this.keepTurnTimer = false;
     if (this.turnArmedSeq === this.seq && this.turnTimer !== null) return;
     this.clearTurnTimer();
     this.turnArmedSeq = this.seq;
     if (!ms || !this.started || this.engine.isOver(this.state)) return;
     const humans = this.engine.pendingSeats(this.state).filter((s) => !this.isBotControlled(s));
     if (!humans.length) return;
-    const seqAtArm = this.seq;
+    const gen = ++this.turnGen;
     this.turnDeadline = (this.opts.now ?? Date.now)() + ms;
     this.turnTimer = this.scheduler.setTimeout(() => {
       this.turnTimer = null;
       this.turnDeadline = null;
-      if (this.seq !== seqAtArm) return;
+      if (this.turnGen !== gen) return;
       // Auto-play every human still pending (several at once in simultaneous phases, e.g. the Hearts pass).
       const humansNow = this.engine.pendingSeats(this.state).filter((s) => !this.isBotControlled(s));
       for (const seat of humansNow) {

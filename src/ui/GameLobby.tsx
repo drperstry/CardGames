@@ -19,7 +19,7 @@ export interface GameLobbyProps {
   extra?: ReactNode;
 }
 
-const EMBLEM: Record<string, string> = { baloot: '♠♥', tarneeb: '♣', trix: 'K♥', fourhundred: '400', basra: '7♦', spades: '♠', hearts: 'Q♠', hand: '♦' };
+const EMBLEM: Record<string, string> = { baloot: '♠♥', tarneeb: '♣', trix: 'K♥', fourhundred: '400', basra: '7♦', spades: '♠', hearts: 'Q♠', hand: '♦', shayeb: 'K♥' };
 
 export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
   const { t, lang } = useLang();

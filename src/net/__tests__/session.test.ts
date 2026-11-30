@@ -4,6 +4,8 @@ import { basraBot } from '../../games/basra/bot';
 import { basraEngine, type BasraView } from '../../games/basra/engine';
 import { getGameDef, hasTeams, seatsFor } from '../../games/registry';
 import { heartsBot } from '../../games/hearts/bot';
+import { shayebBot } from '../../games/shayeb/bot';
+import { shayebEngine } from '../../games/shayeb/engine';
 import { heartsEngine } from '../../games/hearts/engine';
 import { HostSession, type Scheduler } from '../hostSession';
 import { createLoopbackPair } from '../loopback';
@@ -498,5 +500,41 @@ describe('variable player counts (two-player Basra)', () => {
       if (scheduler.runAll() === 0) await settle();
     }
     expect(basraEngine.isOver(session.getState())).toBe(true);
+  });
+
+  it('side actions (fanning your cards) never restart the turn clock; moves do', async () => {
+    const scheduler = manualScheduler();
+    let now = 1_000_000;
+    const session = new HostSession(shayebEngine, { firstDealer: 3, autoPairs: true }, 21, {
+      seatCount: 4,
+      bot: shayebBot,
+      scheduler,
+      turnTimeoutMs: 30_000,
+      now: () => now,
+    });
+    const a = connect(session, 'A');
+    const b = connect(session, 'B');
+    await settle();
+    session.start();
+    await settle();
+    expect(session.getState().turn).toBe(0); // human A draws first
+    const deadline = (session as any).turnDeadline;
+    expect(deadline).toBe(1_030_000);
+    now += 10_000;
+    b.client.act({ type: 'shuffle' } as never); // B rearranges while A thinks
+    await settle();
+    b.client.act({ type: 'swap', i: 0, j: 1 } as never);
+    await settle();
+    expect(session.getState().nonce).toBe(1);
+    expect((session as any).turnDeadline).toBe(deadline);
+    a.client.act({ type: 'swap', i: 0, j: 2 } as never); // the player on turn can't stall by fanning either
+    await settle();
+    expect((session as any).turnDeadline).toBe(deadline);
+    a.client.act({ type: 'draw', index: 0 } as never);
+    await settle();
+    expect(session.getState().draws).toBe(1);
+    expect(shayebEngine.pendingSeats(session.getState())).toEqual([session.getState().turn]);
+    expect([0, 1]).toContain(session.getState().turn); // A throws a pair, or B (human) draws next
+    expect((session as any).turnDeadline).toBe(now + 30_000);
   });
 });

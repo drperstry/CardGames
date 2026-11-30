@@ -5,6 +5,7 @@ import { BasraTable } from './basra/BasraTable';
 import { FourHundredTable } from './fourhundred/FourHundredTable';
 import { HandTable } from './hand/HandTable';
 import { HeartsTable } from './hearts/HeartsTable';
+import { ShayebTable } from './shayeb/ShayebTable';
 import { SpadesTable } from './spades/SpadesTable';
 import { TarneebTable } from './tarneeb/TarneebTable';
 import { TrixTable } from './trix/TrixTable';
@@ -27,4 +28,5 @@ export const TABLE_VIEWS: Record<string, ComponentType<TableViewProps>> = {
   spades: SpadesTable,
   hearts: HeartsTable,
   hand: HandTable,
+  shayeb: ShayebTable,
 };

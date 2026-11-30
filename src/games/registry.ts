@@ -14,6 +14,8 @@ import { spadesBot, spadesBotDelay } from './spades/bot';
 import { spadesEngine } from './spades/engine';
 import { handBot, handBotDelay } from './hand/bot';
 import { handEngine } from './hand/engine';
+import { shayebBot, shayebBotDelay } from './shayeb/bot';
+import { shayebEngine } from './shayeb/engine';
 import { trixBot, trixBotDelay } from './trix/bot';
 import { trixEngine } from './trix/engine';
 
@@ -109,6 +111,19 @@ export const GAME_DEFS: Record<string, GameDef> = {
     seatsFor: (c: { players?: number }) => (c.players === 2 || c.players === 3 ? c.players : 4),
     teamsFor: () => false,
     config: () => ({ ...getSettings().hand }),
+  },
+  shayeb: {
+    id: 'shayeb',
+    seatCount: 4,
+    engine: shayebEngine,
+    bot: shayebBot,
+    botDelayMs: shayebBotDelay,
+    teamsFor: () => false,
+    config: () => {
+      // Only the limit that applies to the chosen scoring is shown at the table.
+      const { scoring, rounds, penaltyLimit, autoPairs } = getSettings().shayeb;
+      return scoring === 'penalty' ? { scoring, penaltyLimit, autoPairs } : { scoring, rounds, autoPairs };
+    },
   },
 };
 

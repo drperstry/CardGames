@@ -7,6 +7,7 @@ import type { BasraConfig } from '../games/basra/engine';
 import type { SpadesConfig } from '../games/spades/engine';
 import type { HeartsConfig } from '../games/hearts/engine';
 import type { HandConfig } from '../games/hand/engine';
+import type { ShayebConfig } from '../games/shayeb/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -31,6 +32,8 @@ export type HeartsHouseRules = Pick<HeartsConfig, 'targetScore' | 'noPointsFirst
 
 export type HandHouseRules = Pick<HandConfig, 'players' | 'rounds' | 'openMin' | 'wilds' | 'escalate' | 'aceLowOne' | 'dealerRule'>;
 
+export type ShayebHouseRules = Pick<ShayebConfig, 'scoring' | 'rounds' | 'penaltyLimit' | 'autoPairs'>;
+
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
 
@@ -50,6 +53,7 @@ export interface Settings {
   spades: SpadesHouseRules;
   hearts: HeartsHouseRules;
   hand: HandHouseRules;
+  shayeb: ShayebHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -76,6 +80,7 @@ const DEFAULTS: Settings = {
   spades: { targetScore: 500, allowNil: true, bagPenalty: true, blindNil: false },
   hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
   hand: { players: 4, rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
+  shayeb: { scoring: 'placement', rounds: 5, penaltyLimit: 5, autoPairs: false },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -96,6 +101,7 @@ function load(): Settings {
       spades: { ...DEFAULTS.spades, ...(parsed.spades ?? {}) },
       hearts: { ...DEFAULTS.hearts, ...(parsed.hearts ?? {}) },
       hand: { ...DEFAULTS.hand, ...(parsed.hand ?? {}) },
+      shayeb: { ...DEFAULTS.shayeb, ...(parsed.shayeb ?? {}) },
     };
   } catch {
     return DEFAULTS;

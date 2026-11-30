@@ -19,6 +19,8 @@ export interface GameEngine<State, Action, View, Config = unknown> {
   /** What a given seat is allowed to see (hides other players' cards). */
   view(state: State, seat: Seat): View;
   isOver(state: State): boolean;
+  /** Actions that aren't moves (e.g. rearranging your own cards): they never restart the turn clock. */
+  isSideAction?(action: Action): boolean;
 }
 
 export class IllegalActionError extends Error {
