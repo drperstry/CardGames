@@ -6,6 +6,7 @@ import type { FourHundredConfig } from '../games/fourhundred/engine';
 import type { BasraConfig } from '../games/basra/engine';
 import type { SpadesConfig } from '../games/spades/engine';
 import type { HeartsConfig } from '../games/hearts/engine';
+import type { HandConfig } from '../games/hand/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -28,6 +29,8 @@ export type SpadesHouseRules = Pick<SpadesConfig, 'targetScore' | 'allowNil' | '
 
 export type HeartsHouseRules = Pick<HeartsConfig, 'targetScore' | 'noPointsFirstTrick' | 'queenBreaksHearts' | 'moon'>;
 
+export type HandHouseRules = Pick<HandConfig, 'rounds' | 'openMin' | 'wilds' | 'escalate' | 'aceLowOne' | 'dealerRule'>;
+
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
 
@@ -46,6 +49,7 @@ export interface Settings {
   basra: BasraHouseRules;
   spades: SpadesHouseRules;
   hearts: HeartsHouseRules;
+  hand: HandHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -71,6 +75,7 @@ const DEFAULTS: Settings = {
   basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
   spades: { targetScore: 500, allowNil: true, bagPenalty: true, blindNil: false },
   hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
+  hand: { rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -90,6 +95,7 @@ function load(): Settings {
       basra: { ...DEFAULTS.basra, ...(parsed.basra ?? {}) },
       spades: { ...DEFAULTS.spades, ...(parsed.spades ?? {}) },
       hearts: { ...DEFAULTS.hearts, ...(parsed.hearts ?? {}) },
+      hand: { ...DEFAULTS.hand, ...(parsed.hand ?? {}) },
     };
   } catch {
     return DEFAULTS;

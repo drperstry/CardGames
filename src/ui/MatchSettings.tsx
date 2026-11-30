@@ -147,6 +147,12 @@ const RULE_LABELS: Record<string, StringKey> = {
   noPointsFirstTrick: 'rulePointsFirst',
   queenBreaksHearts: 'ruleQueenBreaks',
   moon: 'ruleMoon',
+  rounds: 'ruleRounds',
+  openMin: 'ruleOpenMin',
+  wilds: 'ruleWilds',
+  escalate: 'ruleEscalate',
+  aceLowOne: 'ruleAceLow',
+  dealerRule: 'ruleDealer',
 };
 
 function ruleValue(key: string, v: string | number | boolean): string {
@@ -154,6 +160,8 @@ function ruleValue(key: string, v: string | number | boolean): string {
   if (key === 'botSpeed') return t(SPEEDS.find((s) => s.id === v)?.key ?? 'speedNormal');
   if (key === 'highBids') return v === 'pagat' ? t('ruleHighPagat') : t('ruleHighJawaker');
   if (key === 'moon') return v === 'subtractSelf' ? t('ruleMoonSelf') : v === 'choice' ? t('ruleMoonChoice') : t('ruleMoonOthers');
+  if (key === 'wilds') return v === 'jokers' ? t('wildsJokers') : t('wildsIndicator');
+  if (key === 'dealerRule') return v === 'rotate' ? t('dealerRotate') : t('dealerLoser');
   if (key === 'variant') return v === 'egyptian' ? t('variantEgyptian') : t('variantClassic');
   if (key === 'auction') return v === 'oneBid' ? t('auctionOneBid') : t('auctionOpen');
   if (key === 'firstLead') return v === 'declarer' ? t('on') : t('off');

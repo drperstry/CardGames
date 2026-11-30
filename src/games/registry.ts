@@ -12,6 +12,8 @@ import { heartsBot, heartsBotDelay } from './hearts/bot';
 import { heartsEngine } from './hearts/engine';
 import { spadesBot, spadesBotDelay } from './spades/bot';
 import { spadesEngine } from './spades/engine';
+import { handBot, handBotDelay } from './hand/bot';
+import { handEngine } from './hand/engine';
 import { trixBot, trixBotDelay } from './trix/bot';
 import { trixEngine } from './trix/engine';
 
@@ -88,6 +90,14 @@ export const GAME_DEFS: Record<string, GameDef> = {
     bot: heartsBot,
     botDelayMs: heartsBotDelay,
     config: () => ({ ...getSettings().hearts }),
+  },
+  hand: {
+    id: 'hand',
+    seatCount: 4,
+    engine: handEngine,
+    bot: handBot,
+    botDelayMs: handBotDelay,
+    config: () => ({ ...getSettings().hand }),
   },
 };
 
