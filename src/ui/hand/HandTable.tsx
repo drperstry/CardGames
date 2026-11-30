@@ -353,14 +353,19 @@ function Opponent({ seat, info, view }: { seat: number; info?: SeatInfo; view: H
   return (
     <View style={[styles.opp, turn && styles.oppTurn]}>
       <View>
-        <Avatar seat={seat} name={info?.name ?? '?'} bot={info?.kind === 'bot'} active={turn} size={36} />
+        <Avatar seat={seat} name={info?.name ?? '?'} bot={info?.kind === 'bot'} active={turn} size={32} />
+        {view.opened[seat] ? (
+          <View style={styles.openBadge} accessibilityLabel={t('hdOpenedTag')}>
+            <Text style={styles.openBadgeText}>✓</Text>
+          </View>
+        ) : null}
         {view.dealer === seat ? (
           <View style={styles.dealerChip}>
             <Text style={styles.dealerText}>{t('dealerShort')}</Text>
           </View>
         ) : null}
       </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={styles.oppInfo}>
         <Text style={styles.oppName} numberOfLines={1}>
           {info?.name ?? '…'}
           {info && !info.connected ? ` · ${t('disconnected')}` : ''}
@@ -368,13 +373,12 @@ function Opponent({ seat, info, view }: { seat: number; info?: SeatInfo; view: H
         <View style={styles.oppStats}>
           <Text style={styles.oppLine} numberOfLines={1}>
             🂠{view.handCounts[seat]}
-            {view.opened[seat] ? ' ✓' : ''}
           </Text>
           <Text style={styles.oppScore} numberOfLines={1}>
             {view.scores[seat]}
           </Text>
         </View>
-        <TimerBar seat={seat} width={56} />
+        <TimerBar seat={seat} width={60} />
       </View>
     </View>
   );
@@ -415,7 +419,7 @@ function EventTicker({ view, seats }: { view: HandView; seats: SeatInfo[] }) {
 }
 
 function MeldView({ meld, ctx, highlight, onPress }: { meld: Meld; ctx: WildCtx; highlight: boolean; onPress: () => void }) {
-  const w = 30;
+  const w = 36;
   return (
     <Animated.View entering={ZoomIn.springify().damping(14)}>
       <Pressable
@@ -425,7 +429,7 @@ function MeldView({ meld, ctx, highlight, onPress }: { meld: Meld; ctx: WildCtx;
         accessibilityLabel={meld.cards.map(hcardName).join(', ')}
       >
         {meld.cards.map((c, i) => (
-          <HCardView key={c} card={c} ctx={ctx} width={w} style={{ marginLeft: i ? -w * 0.55 : 0 }} />
+          <HCardView key={c} card={c} ctx={ctx} width={w} style={{ marginLeft: i ? -w * 0.5 : 0 }} />
         ))}
       </Pressable>
     </Animated.View>
@@ -583,13 +587,16 @@ const styles = StyleSheet.create({
   roundPill: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder },
   roundText: { color: colors.gold, fontWeight: '800', fontSize: 13 },
   // Physical seating: left player, across, right player — also in Arabic.
-  opponents: { flexDirection: 'row', direction: 'ltr', gap: 6, paddingHorizontal: 60, marginTop: 8 },
-  opp: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, padding: 4, borderRadius: radius.md, backgroundColor: colors.panel, borderWidth: 1, borderColor: 'transparent' },
+  opponents: { flexDirection: 'row', direction: 'ltr', gap: 5, paddingHorizontal: 56, marginTop: 8 },
+  opp: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4, paddingHorizontal: 3, borderRadius: radius.md, backgroundColor: colors.panel, borderWidth: 1, borderColor: 'transparent' },
   oppTurn: { borderColor: colors.turnGlow },
+  oppInfo: { alignSelf: 'stretch', alignItems: 'center', minWidth: 0 },
   oppName: { color: colors.text, fontSize: 11, fontWeight: '800' },
-  oppStats: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  openBadge: { position: 'absolute', left: -5, top: -5, width: 15, height: 15, borderRadius: 8, backgroundColor: colors.us, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#fff' },
+  openBadgeText: { color: '#fff', fontSize: 9, lineHeight: 12, fontWeight: '900' },
+  oppStats: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   oppScore: { color: colors.text, fontSize: 12, fontWeight: '900' },
-  oppLine: { color: colors.goldSoft, fontSize: 11, fontWeight: '700' },
+  oppLine: { color: colors.goldSoft, fontSize: 11, fontWeight: '700', flexShrink: 0 },
   dealerChip: { position: 'absolute', right: -6, bottom: -4, backgroundColor: colors.gold, borderRadius: 8, minWidth: 16, height: 16, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff' },
   dealerText: { color: colors.ink, fontWeight: '900', fontSize: 9, lineHeight: 12 },
   ticker: { height: 26, marginTop: 14, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
