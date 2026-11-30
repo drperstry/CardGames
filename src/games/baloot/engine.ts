@@ -43,6 +43,13 @@ export interface BalootConfig {
    * round to the catching team, a false accusation gives it to the accused team.
    */
   allowCheating: boolean;
+  /**
+   * Kawesh (pagat "Annulling the deal"): a player whose first 5 cards are only 7s, 8s and 9s
+   * may annul the hand during the first bidding round. No score; the next dealer deals.
+   */
+  kawesh: boolean;
+  /** Riyadh: the third and fourth players may also bid Ashkal in the second round (pagat). */
+  ashkalRound2: boolean;
   firstDealer?: number;
 }
 
@@ -51,9 +58,11 @@ export const DEFAULT_CONFIG: BalootConfig = {
   firstLead: 'dealerRight',
   allowDoubling: true,
   allowCheating: true,
+  kawesh: false,
+  ashkalRound2: false,
 };
 
-export type BidCall = 'pass' | 'hokum' | 'sun' | 'ashkal';
+export type BidCall = 'pass' | 'hokum' | 'sun' | 'ashkal' | 'kawesh';
 export type DoubleCall = 'double' | 'triple' | 'four' | 'gahwa' | 'pass';
 
 export type BalootAction =
@@ -188,8 +197,19 @@ export interface BalootState {
   history: RoundSummary[];
   lastRound: RoundSummary | null;
   winnerTeam: number | null;
-  /** Number of consecutive all-pass redeals (for UI). */
+  /** Number of consecutive redeals (all passed / Kawesh) before this deal (for UI). */
   redeals: number;
+  /** Why the previous deal was thrown in (null after a played round). */
+  lastRedeal: RedealReason | null;
+}
+
+export type RedealReason = { kind: 'allPass' } | { kind: 'kawesh'; seat: number; cards: Card[] };
+
+const KAWESH_RANKS = new Set(['7', '8', '9']);
+
+/** Kawesh hand: the first five cards are only 7s, 8s and 9s (pagat). */
+export function isKaweshHand(hand: readonly Card[]): boolean {
+  return hand.length === 5 && hand.every((c) => KAWESH_RANKS.has(rankOf(c)));
 }
 
 // ───────────────────────────── Setup ─────────────────────────────
@@ -198,7 +218,12 @@ function roundSeed(seed: number, round: number, redeal: number) {
   return (seed ^ Math.imul(round + 1, 0x9e3779b1) ^ Math.imul(redeal + 1, 0x85ebca6b)) >>> 0;
 }
 
-function dealRound(prev: Omit<BalootState, 'hands' | 'stock' | 'buyerCard'> & Partial<BalootState>, dealer: number, redeal: number): BalootState {
+function dealRound(
+  prev: Omit<BalootState, 'hands' | 'stock' | 'buyerCard' | 'lastRedeal'> & Partial<BalootState>,
+  dealer: number,
+  redeal: number,
+  reason: RedealReason | null = null,
+): BalootState {
   const rng = createRng(roundSeed(prev.seed, prev.round, redeal));
   const deck = shuffle(buildDeck(BALOOT_RANKS), rng);
   const hands: Card[][] = [[], [], [], []];
@@ -235,6 +260,7 @@ function dealRound(prev: Omit<BalootState, 'hands' | 'stock' | 'buyerCard'> & Pa
     balootAnnounced: false,
     violations: [],
     redeals: redeal,
+    lastRedeal: reason,
   };
 }
 
@@ -285,6 +311,7 @@ function bidOptions(s: BalootState, seat: number): BalootAction[] {
   const buyerSuit = suitOf(s.buyerCard!);
   const out: BalootAction[] = [{ type: 'bid', call: 'pass' }];
   const ashkalOk = pos >= 2;
+  if (b.round === 1 && s.config.kawesh && isKaweshHand(s.hands[seat])) out.push({ type: 'bid', call: 'kawesh' });
   if (b.round === 1) {
     if (b.stage === 'main') {
       if (!b.sun) {
@@ -299,6 +326,7 @@ function bidOptions(s: BalootState, seat: number): BalootAction[] {
   } else {
     if (!b.hokum) for (const suit of SUITS) if (suit !== buyerSuit) out.push({ type: 'bid', call: 'hokum', suit });
     out.push({ type: 'bid', call: 'sun' });
+    if (ashkalOk && s.config.ashkalRound2) out.push({ type: 'bid', call: 'ashkal' });
   }
   return out;
 }
@@ -307,6 +335,11 @@ function applyBid(s: BalootState, seat: number, a: Extract<BalootAction, { type:
   const b: BiddingState = { ...s.bidding!, queue: s.bidding!.queue.slice(1) };
   const bids = [...s.bids, { seat, round: b.round, call: a.call, suit: a.suit }];
   let next: BalootState = { ...s, bids, bidding: b };
+
+  if (a.call === 'kawesh') {
+    // Annulled: no score, the cards are shuffled and the next dealer deals.
+    return dealRound(next, nextSeat(s.dealer), s.redeals + 1, { kind: 'kawesh', seat, cards: s.hands[seat].slice() });
+  }
 
   if (a.call === 'hokum') b.hokum = { seat, suit: a.suit! };
   if (a.call === 'sun' || a.call === 'ashkal') b.sun = { seat, ashkal: a.call === 'ashkal' };
@@ -334,11 +367,11 @@ function applyBid(s: BalootState, seat: number, a: Extract<BalootAction, { type:
       return makeContract(next);
     }
   } else {
-    if (a.call === 'sun') return makeContract(next);
+    if (a.call === 'sun' || a.call === 'ashkal') return makeContract(next);
     if (b.queue.length === 0) {
       if (b.hokum) return makeContract(next);
       // Everybody passed twice: redeal by the next dealer.
-      return dealRound({ ...next }, nextSeat(s.dealer), s.redeals + 1);
+      return dealRound({ ...next }, nextSeat(s.dealer), s.redeals + 1, { kind: 'allPass' });
     }
   }
   next = { ...next, turn: b.queue[0] };
@@ -847,6 +880,8 @@ export interface BalootView {
   matchWillEnd: boolean;
   /** Seat that led the current trick with an "Ekka" (Hokum: highest remaining card of a side suit, not an Ace). */
   ekka: number | null;
+  /** The previous deal was thrown in (all passed or Kawesh) — shown while bidding the new one. */
+  lastRedeal: RedealReason | null;
 }
 
 function ekkaSeat(s: BalootState): number | null {
@@ -903,6 +938,7 @@ function view(s: BalootState, seat: number): BalootView {
     rulePlays: s.phase === 'playing' && s.turn === seat ? strictPlays(s, seat) : [],
     matchWillEnd: s.phase === 'roundOver' && matchWinner(s.scores, s.config.targetScore, s.lastRound) !== null,
     ekka: ekkaSeat(s),
+    lastRedeal: s.phase === 'bidding' ? s.lastRedeal : null,
   };
 }
 

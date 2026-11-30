@@ -21,6 +21,8 @@ export function BalootHouseRules() {
           value={rules.firstLead === 'declarer'}
           onChange={(v) => set({ firstLead: v ? 'declarer' : 'dealerRight' })}
         />
+        <Toggle label={t('ruleKawesh')} hint={t('ruleKaweshHint')} value={rules.kawesh} onChange={(v) => set({ kawesh: v })} />
+        <Toggle label={t('ruleAshkal2')} hint={t('ruleAshkal2Hint')} value={rules.ashkalRound2} onChange={(v) => set({ ashkalRound2: v })} />
         <Text style={styles.ruleFoot}>{t('rulesApplyHost')}</Text>
       </View>
     </>

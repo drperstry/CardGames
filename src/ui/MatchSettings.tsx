@@ -144,6 +144,8 @@ const RULE_LABELS: Record<string, StringKey> = {
   allowCheating: 'ruleCheating',
   allowDoubling: 'ruleDoubling',
   firstLead: 'ruleBuyerLeads',
+  kawesh: 'ruleKawesh',
+  ashkalRound2: 'ruleAshkal2',
   dealerMustBid: 'ruleDealerMustBid',
   doubleOnFailedThirteen: 'ruleDoubleThirteen',
   variant: 'ruleVariant',

@@ -39,6 +39,10 @@ function chooseBid(s: BalootState, seat: number, legal: BalootAction[]): BalootA
   const has = (call: string) => legal.find((a) => a.type === 'bid' && a.call === call);
   const sun = sunStrength(withBuyer);
   const stage = s.bidding!.stage;
+  // A hand of only 7s/8s/9s: annul the deal unless partner already holds the bid.
+  const b = s.bidding!;
+  const partnerBid = [b.hokum?.seat, b.sun?.seat].some((x) => x !== undefined && x === (seat + 2) % 4);
+  if (has('kawesh') && !partnerBid) return has('kawesh')!;
   if (has('sun') && sun >= (stage === 'overcall' ? 10 : 8.5)) return has('sun')!;
   const hokums = legal.filter((a): a is Extract<BalootAction, { type: 'bid' }> => a.type === 'bid' && a.call === 'hokum');
   let best: BalootAction | null = null;

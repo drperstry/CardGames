@@ -13,7 +13,7 @@ import { kv } from './storage';
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
 export const DEFAULT_RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL || 'ws://localhost:8787';
 
-export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubling' | 'firstLead' | 'targetScore'>;
+export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubling' | 'firstLead' | 'targetScore' | 'kawesh' | 'ashkalRound2'>;
 
 export type TarneebHouseRules = Pick<
   TarneebConfig,
@@ -67,7 +67,7 @@ const DEFAULTS: Settings = {
   botSpeed: 'normal',
   botLevel: 'normal',
   sound: true,
-  baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
+  baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152, kawesh: false, ashkalRound2: false },
   tarneeb: {
     targetScore: 31,
     dealerMustBid: false,

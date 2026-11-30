@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUIT_SYMBOL, suitOf, isRed, type Card, type Suit } from '../../engine/cards';
 import type { BalootAction, BalootView, BidRecord } from '../../games/baloot/engine';
 import { team } from '../../games/baloot/rules';
-import { t, useLang, type StringKey } from '../../i18n';
+import { t, tf, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
@@ -74,6 +74,22 @@ export function BalootTable({ view, seats, onAction, onLeave }: BalootTableProps
               <Text style={styles.caption}>
                 {t('buyerCard')} · {view.biddingRound === 2 ? t('secondRound') : t('firstRound')}
               </Text>
+              {view.lastRedeal ? (
+                <View style={styles.redealBox}>
+                  <Text style={styles.redeal}>
+                    {view.lastRedeal.kind === 'kawesh'
+                      ? tf('kaweshBy', { name: seats[view.lastRedeal.seat]?.name ?? '' })
+                      : t('allPassedRedeal')}
+                  </Text>
+                  {view.lastRedeal.kind === 'kawesh' ? (
+                    <View style={styles.redealCards}>
+                      {view.lastRedeal.cards.map((c) => (
+                        <PlayingCard key={c} card={c} width={24} />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
             </Animated.View>
           ) : (
             <TrickArea plays={displayedTrick} rel={rel} cardWidth={Math.min(68, width * 0.16)} winner={view.phase === 'playing' && view.trick.length === 0 ? (view.lastTrick?.winner ?? null) : null} />
@@ -640,6 +656,9 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   buyer: { alignItems: 'center', gap: 8 },
   caption: { color: colors.goldSoft, fontSize: 13, fontWeight: '600' },
+  redealBox: { alignItems: 'center', marginTop: 6, maxWidth: 190, backgroundColor: 'rgba(0,0,0,0.35)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.md, gap: 6 },
+  redeal: { color: colors.text, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  redealCards: { flexDirection: 'row', gap: 2, direction: 'ltr' },
   seat: { position: 'absolute', alignItems: 'center', width: 110 },
   seatTop: { top: 8 },
   seatLeft: { left: 0, top: '38%' },

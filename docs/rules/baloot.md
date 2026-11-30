@@ -94,6 +94,20 @@ As implemented:
 - Bots claim only when it is certain from what they can see (every card they hold is the top outstanding card of its suit, and in Hokum they can draw every outstanding trump first) — so a bot's Sawa never fails.
 - **Ekka (إكة)**: in Hokum, when a player leads a side-suit card that is not an Ace but is the highest card of that suit still out, the table shows "<name>: Ekka!" — the call players make so the partner need not trump (the third-hand rule in *Play obligations* already treats such a lead as an Ace).
 
+## Regional house rules: Kawesh and Ashkal in round 2 (both off by default)
+Source: [pagat — Baloot, Variations](https://www.pagat.com/jass/baloot.html) (checked 2026-11-30).
+
+- **Kawesh (كوش) / Saneen** — pagat: *"Some allow a player whose first 5 cards consist only of 9's 8's and 7's to annul the hand in the first round of bidding. An annulled hand is known as Kawesh or Saneen. There is no score for the hand. The cards are shuffled and the next dealer deals."*
+  As implemented (`kawesh`): a player whose five cards are only 7s/8s/9s gets a **Kawesh** button on their turn anywhere in bidding round 1 (also after someone has bid). The hand is shown to the table, nothing is scored, the round number stays, and the deal passes to the next dealer (dealer's right, as for an all-pass redeal). The new deal shows "Kawesh by <name>" with the five cards while it is being bid; an all-pass redeal now also shows "Everyone passed — new deal". Bots always call Kawesh when they can, unless their partner already holds the bid.
+- **Ashkal in the second round (Riyadh)** — pagat: *"In some regions, for example in Riyadh, Ashkal bids by the third and fourth players are allowed in the second round as well as in the first round."*
+  As implemented (`ashkalRound2`): in round 2 the third player and the dealer may say Ashkal wherever Sun is allowed; like a round-2 Sun it ends the bidding at once, and the bidder's partner takes the buyer card and declares Sun.
+- Note: Saudi tournament pages (e.g. [مدونة نرد](https://www.dice-blog.net/post/%D9%82%D9%88%D8%A7%D9%86%D9%8A%D9%86-%D9%84%D8%B9%D8%A8%D8%A9-%D8%A7%D9%84%D8%A8%D9%84%D9%88%D8%AA)) use **التكويش** for a different thing: asking the referee to annul the deal after a procedural mistake (e.g. a misdeal or an exposed card). That is not modelled — the app deals itself.
+
+### Open questions for the owner
+1. Kawesh timing: pagat only says "in the first round of bidding". We allow it at the player's turn at any point in round 1, even after a Hokum bid. Should it be allowed only before anyone has bid, or also out of turn?
+2. Kawesh dealer: pagat says the next dealer deals; some groups may let the same dealer redeal. We follow pagat.
+3. **Third bidding round on an Ace** (pagat: *"if all pass in the first and second rounds of bidding, and the exposed card is an Ace, there is a 'third round' in which the player to dealer's right, but only this player, is allowed to bid"*) — not implemented: no source says what that player may bid (Hokum in the Ace's suit? Sun? any suit?) or what happens after. Please confirm the rule.
+
 ## Known simplifications / backlog
 - Projects are auto-detected; the player chooses *whether* to declare, not which subset.
-- Regional variants not yet offered: Ashkal in round 2 (Riyadh), third bidding round on an exposed Ace, Kawesh redeal.
+- Regional variants not yet offered: third bidding round on an exposed Ace (see open questions above).
