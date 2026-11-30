@@ -273,9 +273,9 @@ const styles = StyleSheet.create({
 });
 
 /**
- * "+8" / "-7" for score changes. Starts with a left-to-right mark so the sign stays in front
- * of the number inside Arabic (RTL) text.
+ * "+8" / "-7" for score changes. Wrapped in left-to-right marks on both sides so the sign stays
+ * in front of the number inside Arabic (RTL) text: with only a leading mark the sign sits between
+ * a left-to-right mark and a number and still resolves right-to-left ("8+").
  */
-export const signed = (n: number) => `‎${n > 0 ? `+${n}` : String(n)}`;
-/** A plain score; negative numbers keep the minus in front in Arabic (left-to-right mark). */
-export const num = (n: number) => (n < 0 ? `\u200E${n}` : String(n));
+export const signed = (n: number) => `\u200E${n > 0 ? `+${n}` : String(n)}\u200E`;
+export const num = (n: number) => (n < 0 ? `\u200E${n}\u200E` : String(n));

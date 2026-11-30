@@ -4,6 +4,8 @@ import { basraBot } from '../../games/basra/bot';
 import { basraEngine, type BasraView } from '../../games/basra/engine';
 import { getGameDef, hasTeams, seatsFor } from '../../games/registry';
 import { heartsBot } from '../../games/hearts/bot';
+import { hokmBot } from '../../games/hokm/bot';
+import { hokmEngine, type HokmView } from '../../games/hokm/engine';
 import { shayebBot } from '../../games/shayeb/bot';
 import { shayebEngine } from '../../games/shayeb/engine';
 import { heartsEngine } from '../../games/hearts/engine';
@@ -645,7 +647,7 @@ describe('waiting room: seats, teams and kicking', () => {
 describe('variable player counts (two-player Basra)', () => {
   it('the registry marks the games whose bots have an easy and a card-counting level', () => {
     expect(['baloot', 'tarneeb', 'fourhundred'].every((g) => getGameDef(g).botLevels)).toBe(true);
-    expect(['basra', 'hearts', 'spades', 'trix', 'hand', 'shayeb'].some((g) => getGameDef(g).botLevels)).toBe(false);
+    expect(['basra', 'hearts', 'spades', 'trix', 'hand', 'shayeb', 'hokm'].some((g) => getGameDef(g).botLevels)).toBe(false);
     // Both levels give a legal move.
     for (const g of ['baloot', 'tarneeb', 'fourhundred']) {
       const def = getGameDef(g);
@@ -738,5 +740,33 @@ describe('variable player counts (two-player Basra)', () => {
     expect(shayebEngine.pendingSeats(session.getState())).toEqual([session.getState().turn]);
     expect([0, 1]).toContain(session.getState().turn); // A throws a pair, or B (human) draws next
     expect((session as any).turnDeadline).toBe(now + 30_000);
+  });
+});
+
+describe('Hokm hosted table', () => {
+  it('only the Hakem sees cards while trump is chosen; bots finish the match', async () => {
+    const scheduler = manualScheduler();
+    const session = new HostSession(hokmEngine, { firstHakem: 1, targetScore: 3 }, 8, { seatCount: 4, bot: hokmBot, scheduler });
+    const a = connect(session, 'Ali');
+    const b = connect(session, 'Badr');
+    await settle();
+    session.start();
+    await settle();
+    const va = a.client.snapshot.view as unknown as HokmView;
+    const vb = b.client.snapshot.view as unknown as HokmView;
+    expect(va.hakem).toBe(1);
+    expect(va.hand).toEqual([]);
+    expect(vb.hand).toHaveLength(5);
+    expect(vb.handCounts).toEqual([0, 5, 0, 0]);
+    expect(getGameDef('hokm').teamsFor).toBeUndefined(); // partnerships
+    a.clientEnd.close();
+    b.clientEnd.close();
+    await settle();
+    let guard = 0;
+    while (!hokmEngine.isOver(session.getState()) && guard++ < 20000) {
+      if (scheduler.runAll() === 0) await settle();
+    }
+    expect(hokmEngine.isOver(session.getState())).toBe(true);
+    expect(Math.max(...session.getState().scores)).toBeGreaterThanOrEqual(3);
   });
 });

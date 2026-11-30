@@ -8,6 +8,7 @@ import type { SpadesConfig } from '../games/spades/engine';
 import type { HeartsConfig } from '../games/hearts/engine';
 import type { HandConfig } from '../games/hand/engine';
 import type { ShayebConfig } from '../games/shayeb/engine';
+import type { HokmConfig } from '../games/hokm/engine';
 import { kv } from './storage';
 
 /** Relay URL baked in at build time (see docs/DEPLOYMENT.md); falls back to a local dev relay. */
@@ -34,6 +35,8 @@ export type HandHouseRules = Pick<HandConfig, 'players' | 'rounds' | 'openMin' |
 
 export type ShayebHouseRules = Pick<ShayebConfig, 'scoring' | 'rounds' | 'penaltyLimit' | 'autoPairs'>;
 
+export type HokmHouseRules = Pick<HokmConfig, 'targetScore'>;
+
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 /** Bot skill for games with more than one bot level: 'easy' = basic play, 'normal' = card counting. */
 export type BotLevel = 'easy' | 'normal';
@@ -57,6 +60,7 @@ export interface Settings {
   hearts: HeartsHouseRules;
   hand: HandHouseRules;
   shayeb: ShayebHouseRules;
+  hokm: HokmHouseRules;
 }
 
 const DEFAULTS: Settings = {
@@ -85,6 +89,7 @@ const DEFAULTS: Settings = {
   hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
   hand: { players: 4, rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
   shayeb: { scoring: 'placement', rounds: 5, penaltyLimit: 5, autoPairs: false },
+  hokm: { targetScore: 7 },
 };
 
 const KEY = 'majlis.settings.v1';
@@ -106,6 +111,7 @@ function load(): Settings {
       hearts: { ...DEFAULTS.hearts, ...(parsed.hearts ?? {}) },
       hand: { ...DEFAULTS.hand, ...(parsed.hand ?? {}) },
       shayeb: { ...DEFAULTS.shayeb, ...(parsed.shayeb ?? {}) },
+      hokm: { ...DEFAULTS.hokm, ...(parsed.hokm ?? {}) },
     };
   } catch {
     return DEFAULTS;

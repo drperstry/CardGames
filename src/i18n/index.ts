@@ -424,6 +424,20 @@ const en = {
   rulePenaltyLimit: 'Game ends at',
   ruleAutoPairs: 'Throw pairs automatically',
   ruleAutoPairsHint: 'Off: everyone throws their own pairs, like at a real table.',
+  hkName: 'Hokm',
+  hkHakem: 'Hakem',
+  hkFirstAce: '{name} got the first ace — Hakem 👑',
+  hkChoosing: '{name} is choosing trump from five cards',
+  hkChooseFive: '👑 You’re the Hakem — pick trump from these five',
+  hkFirstToSeven: 'First side to 7 tricks wins the hand',
+  hkKot: 'Kot! 7–0',
+  hkHakemKot: 'Hakem kot! 7–0',
+  hkHandWon: 'Hand won',
+  hkFirstToSevenShort: 'First to {n} tricks',
+  hkNextHakem: 'Next Hakem',
+  hkPoints: 'Points',
+  hkPointsRule: '1 point · kot 2 · Hakem kotted 3',
+  hkQuickHint: '7 is the standard match; 3 or 5 for a quick game.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -850,6 +864,20 @@ const ar: Record<StringKey, string> = {
   rulePenaltyLimit: 'تنتهي عند',
   ruleAutoPairs: 'رمي الأزواج تلقائياً',
   ruleAutoPairsHint: 'مطفأ: كل لاعب يرمي أزواجه بنفسه، مثل الجلسة الحقيقية.',
+  hkName: 'حكم',
+  hkHakem: 'الحاكم',
+  hkFirstAce: '{name} جاته أول إكة — هو الحاكم 👑',
+  hkChoosing: '{name} يختار الحكم من خمس أوراق',
+  hkChooseFive: '👑 أنت الحاكم — اختر الحكم من هالخمس',
+  hkFirstToSeven: 'أول فريق ياخذ ٧ أكلات يفوز باليد',
+  hkKot: 'كَت! ٧–٠',
+  hkHakemKot: 'كَت على الحاكم! ٧–٠',
+  hkHandWon: 'فوز باليد',
+  hkFirstToSevenShort: 'أول من ياخذ {n} أكلات',
+  hkNextHakem: 'الحاكم التالي',
+  hkPoints: 'النقاط',
+  hkPointsRule: 'نقطة · الكَت ٢ · الكَت على الحاكم ٣',
+  hkQuickHint: '٧ هي الصكة الأصلية؛ ٣ أو ٥ للعب السريع.',
 };
 
 export type Lang = 'en' | 'ar';

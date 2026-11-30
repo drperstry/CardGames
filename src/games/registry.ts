@@ -16,6 +16,8 @@ import { handBot, handBotDelay } from './hand/bot';
 import { handEngine } from './hand/engine';
 import { shayebBot, shayebBotDelay } from './shayeb/bot';
 import { shayebEngine } from './shayeb/engine';
+import { hokmBot, hokmBotDelay } from './hokm/bot';
+import { hokmEngine } from './hokm/engine';
 import { trixBot, trixBotDelay } from './trix/bot';
 import { trixEngine } from './trix/engine';
 
@@ -130,6 +132,14 @@ export const GAME_DEFS: Record<string, GameDef> = {
       const { scoring, rounds, penaltyLimit, autoPairs } = getSettings().shayeb;
       return scoring === 'penalty' ? { scoring, penaltyLimit, autoPairs } : { scoring, rounds, autoPairs };
     },
+  },
+  hokm: {
+    id: 'hokm',
+    seatCount: 4,
+    engine: hokmEngine,
+    bot: hokmBot,
+    botDelayMs: hokmBotDelay,
+    config: () => ({ ...getSettings().hokm }),
   },
 };
 
