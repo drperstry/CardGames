@@ -7,8 +7,15 @@ import { IllegalActionError, sameAction, type GameEngine } from '../../engine/ty
  * Rules: docs/rules/trix.md (pagat "Trex" + Jawaker). Seats 0–3 in play order (anticlockwise).
  */
 
-export type Contract = 'king' | 'queens' | 'diamonds' | 'ltoosh' | 'trix';
+export type Contract = 'king' | 'queens' | 'diamonds' | 'ltoosh' | 'trix' | 'complex';
+/** The five contracts of a classic kingdom. */
 export const CONTRACTS: readonly Contract[] = ['king', 'queens', 'diamonds', 'ltoosh', 'trix'];
+/** Trix Complex (Jawaker): each kingdom is one Complex deal (all four penalties at once) and one Trix deal. */
+export const COMPLEX_CONTRACTS: readonly Contract[] = ['complex', 'trix'];
+
+export function contractsFor(cfg: Pick<TrixConfig, 'complex'>): readonly Contract[] {
+  return cfg.complex ? COMPLEX_CONTRACTS : CONTRACTS;
+}
 
 export interface TrixConfig {
   /** Partners opposite; the team total decides the winner (scores are still kept per player). */
@@ -19,10 +26,24 @@ export interface TrixConfig {
   restrictHeartLead: boolean;
   /** Match length: 1–4 kingdoms of five deals (4 = the full 20-deal game). */
   kingdoms: number;
+  /** Trix Complex: kingdoms of two deals — Complex (K♥, queens, diamonds and tricks all count) and Trix. */
+  complex: boolean;
+  /** pagat: when Trix is chosen, a player with four 2s (or three 2s + the 3 of the fourth suit) may demand a redeal. */
+  fourTwosThrowIn: boolean;
+  /** pagat: in King / Queens / Diamonds, a player who can't follow suit must discard a penalty card if they hold one. */
+  forcedDiscard: boolean;
   firstDealer?: number;
 }
 
-export const DEFAULT_TRIX_CONFIG: TrixConfig = { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 };
+export const DEFAULT_TRIX_CONFIG: TrixConfig = {
+  partners: false,
+  allowDoubling: true,
+  restrictHeartLead: true,
+  kingdoms: 4,
+  complex: false,
+  fourTwosThrowIn: false,
+  forcedDiscard: false,
+};
 
 export const POINTS = {
   king: 75,
@@ -38,6 +59,8 @@ export type TrixAction =
   | { type: 'doneDoubling' }
   | { type: 'play'; card: Card }
   | { type: 'pass' }
+  | { type: 'throwIn' }
+  | { type: 'keepHand' }
   | { type: 'nextDeal' };
 
 export interface Play {
@@ -58,7 +81,7 @@ export interface DealSummary {
   scoresAfter: number[];
 }
 
-export type TrixPhase = 'choose' | 'doubling' | 'playing' | 'dealOver' | 'gameOver';
+export type TrixPhase = 'choose' | 'throwIn' | 'doubling' | 'playing' | 'dealOver' | 'gameOver';
 
 export interface TrixState {
   config: TrixConfig;
@@ -76,6 +99,12 @@ export interface TrixState {
   turn: number;
   doubled: { card: Card; seat: number }[];
   doublingQueue: number[];
+  /** Seats that may still demand a throw-in (Trix chosen, four 2s). */
+  throwInQueue: number[];
+  /** Redeals of the current deal (mixed into the shuffle). */
+  redeals: number;
+  /** Who demanded the last throw-in of this deal (shown to everyone), or null. */
+  thrownInBy: number | null;
   trick: Play[];
   tricks: { plays: Play[]; winner: number }[];
   /** Penalty cards taken so far this deal, per seat. */
@@ -104,7 +133,7 @@ export function trickWinner(plays: readonly Play[]): number {
   return best.seat;
 }
 
-export function legalTrickCards(hand: readonly Card[], trick: readonly Play[], contract: Contract, restrictHeartLead: boolean): Card[] {
+export function legalTrickCards(hand: readonly Card[], trick: readonly Play[], contract: Contract, restrictHeartLead: boolean, forcedDiscard = false): Card[] {
   if (trick.length === 0) {
     if (contract === 'king' && restrictHeartLead) {
       const nonHearts = hand.filter((c) => suitOf(c) !== 'H');
@@ -114,7 +143,13 @@ export function legalTrickCards(hand: readonly Card[], trick: readonly Play[], c
   }
   const led = suitOf(trick[0].card);
   const follow = hand.filter((c) => suitOf(c) === led);
-  return follow.length ? follow : hand.slice();
+  if (follow.length) return follow;
+  // pagat variation: void in the led suit in King / Queens / Diamonds → you must discard a penalty card if you hold one.
+  if (forcedDiscard && (contract === 'king' || contract === 'queens' || contract === 'diamonds')) {
+    const penalties = hand.filter((c) => isPenalty(contract, c));
+    if (penalties.length) return penalties;
+  }
+  return hand.slice();
 }
 
 export function legalTrixCards(hand: readonly Card[], layout: Layout): Card[] {
@@ -134,7 +169,16 @@ function penaltiesGone(contract: Contract, tricks: TrixState['tricks']): boolean
   if (contract === 'king') return cards.includes(KING_OF_HEARTS);
   if (contract === 'queens') return cards.filter(isQueen).length === 4;
   if (contract === 'diamonds') return cards.filter((c) => suitOf(c) === 'D').length === 13;
-  return false;
+  return false; // Collections and Complex: every trick counts, so all 13 are played
+}
+
+/** pagat: four 2s, or three 2s and the 3 of the fourth suit. */
+export function qualifiesForThrowIn(hand: readonly Card[]): boolean {
+  const twos = SUITS.filter((s) => hand.includes(`2${s}` as Card));
+  if (twos.length === 4) return true;
+  if (twos.length !== 3) return false;
+  const missing = SUITS.find((s) => !twos.includes(s))!;
+  return hand.includes(`3${missing}` as Card);
 }
 
 /**
@@ -159,20 +203,22 @@ export function scoreTrickDeal(contract: Exclude<Contract, 'trix'>, tricks: Trix
         pts[leader] += value;
       }
     };
+    const all = contract === 'complex';
     for (const { card } of t.plays) {
-      if (contract === 'king' && card === KING_OF_HEARTS) take(card, POINTS.king);
-      if (contract === 'queens' && isQueen(card)) take(card, POINTS.queen);
-      if (contract === 'diamonds' && suitOf(card) === 'D') pts[t.winner] -= POINTS.diamond;
+      if ((all || contract === 'king') && card === KING_OF_HEARTS) take(card, POINTS.king);
+      if ((all || contract === 'queens') && isQueen(card)) take(card, POINTS.queen);
+      // The Q♦ counts as a queen and as a diamond in Complex (the deal totals −500 = Trix's +500).
+      if ((all || contract === 'diamonds') && suitOf(card) === 'D') pts[t.winner] -= POINTS.diamond;
     }
-    if (contract === 'ltoosh') pts[t.winner] -= POINTS.trick;
+    if (all || contract === 'ltoosh') pts[t.winner] -= POINTS.trick;
   }
   return pts;
 }
 
 // ───────────────────────── Setup ─────────────────────────
 
-function dealCards(seed: number, deal: number, dealer: number): Card[][] {
-  const rng = createRng((seed ^ Math.imul(deal + 1, 0x9e3779b1)) >>> 0);
+function dealCards(seed: number, deal: number, dealer: number, redeal = 0): Card[][] {
+  const rng = createRng((seed ^ Math.imul(deal + 1, 0x9e3779b1) ^ Math.imul(redeal, 0x85ebca6b)) >>> 0);
   const deck = shuffle(buildDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   deck.forEach((c, i) => hands[(dealer + 1 + i) % 4].push(c));
@@ -190,6 +236,9 @@ function startDeal(s: TrixState, deal: number, owner: number, hands: Card[][]): 
     turn: owner,
     doubled: [],
     doublingQueue: [],
+    throwInQueue: [],
+    redeals: 0,
+    thrownInBy: null,
     trick: [],
     tricks: [],
     taken: [[], [], [], []],
@@ -199,8 +248,12 @@ function startDeal(s: TrixState, deal: number, owner: number, hands: Card[][]): 
   };
 }
 
-export function totalDeals(cfg: Pick<TrixConfig, 'kingdoms'>): number {
-  return Math.min(4, Math.max(1, Math.round(cfg.kingdoms))) * 5;
+export function dealsPerKingdom(cfg: Pick<TrixConfig, 'complex'>): number {
+  return contractsFor(cfg).length;
+}
+
+export function totalDeals(cfg: Pick<TrixConfig, 'kingdoms' | 'complex'>): number {
+  return Math.min(4, Math.max(1, Math.round(cfg.kingdoms))) * dealsPerKingdom(cfg);
 }
 
 function init(config: Partial<TrixConfig>, seed: number): TrixState {
@@ -222,6 +275,9 @@ function init(config: Partial<TrixConfig>, seed: number): TrixState {
     turn: owner,
     doubled: [],
     doublingQueue: [],
+    throwInQueue: [],
+    redeals: 0,
+    thrownInBy: null,
     trick: [],
     tricks: [],
     taken: [[], [], [], []],
@@ -244,6 +300,7 @@ function doublableCards(s: TrixState, seat: number): Card[] {
   const hand = s.hands[seat];
   if (s.contract === 'king') return hand.filter((c) => c === KING_OF_HEARTS && !already.has(c));
   if (s.contract === 'queens') return hand.filter((c) => isQueen(c) && !already.has(c));
+  if (s.contract === 'complex') return hand.filter((c) => (c === KING_OF_HEARTS || isQueen(c)) && !already.has(c));
   return [];
 }
 
@@ -251,7 +308,11 @@ function legalActions(s: TrixState, seat: number): TrixAction[] {
   if (s.turn !== seat) return [];
   switch (s.phase) {
     case 'choose':
-      return CONTRACTS.filter((c) => !s.used[s.owner].includes(c)).map((contract) => ({ type: 'choose', contract }));
+      return contractsFor(s.config)
+        .filter((c) => !s.used[s.owner].includes(c))
+        .map((contract) => ({ type: 'choose', contract }));
+    case 'throwIn':
+      return [{ type: 'throwIn' }, { type: 'keepHand' }];
     case 'doubling':
       return [...doublableCards(s, seat).map((card) => ({ type: 'double' as const, card })), { type: 'doneDoubling' }];
     case 'playing': {
@@ -259,7 +320,7 @@ function legalActions(s: TrixState, seat: number): TrixAction[] {
         const cards = legalTrixCards(s.hands[seat], s.layout);
         return cards.length ? cards.map((card) => ({ type: 'play', card })) : [{ type: 'pass' }];
       }
-      return legalTrickCards(s.hands[seat], s.trick, s.contract!, s.config.restrictHeartLead).map((card) => ({ type: 'play', card }));
+      return legalTrickCards(s.hands[seat], s.trick, s.contract!, s.config.restrictHeartLead, s.config.forcedDiscard).map((card) => ({ type: 'play', card }));
     }
     case 'dealOver':
       return [{ type: 'nextDeal' }];
@@ -271,11 +332,33 @@ function legalActions(s: TrixState, seat: number): TrixAction[] {
 function afterChoose(s: TrixState, contract: Contract): TrixState {
   const used = s.used.map((u, i) => (i === s.owner ? [...u, contract] : u));
   const st: TrixState = { ...s, contract, used };
-  if (contract === 'king' || contract === 'queens') {
-    const queue = [0, 1, 2, 3].map((i) => (s.owner + i) % 4).filter((seat) => doublableCards(st, seat).length > 0);
+  if (contract === 'trix' && s.config.fourTwosThrowIn) {
+    const queue = [0, 1, 2, 3].map((i) => (s.owner + i) % 4).filter((seat) => qualifiesForThrowIn(s.hands[seat]));
+    if (queue.length) return { ...st, phase: 'throwIn', throwInQueue: queue, turn: queue[0] };
+  }
+  return startPlayOrDoubling(st);
+}
+
+function startPlayOrDoubling(st: TrixState): TrixState {
+  const contract = st.contract!;
+  if (contract === 'king' || contract === 'queens' || contract === 'complex') {
+    const queue = [0, 1, 2, 3].map((i) => (st.owner + i) % 4).filter((seat) => doublableCards(st, seat).length > 0);
     if (queue.length) return { ...st, phase: 'doubling', doublingQueue: queue, turn: queue[0] };
   }
-  return { ...st, phase: 'playing', turn: s.owner };
+  return { ...st, phase: 'playing', turn: st.owner };
+}
+
+/** Throw-in: the hands are redealt and the owner chooses again from the contracts not yet played (Trix included). */
+function applyThrowIn(s: TrixState, seat: number, a: TrixAction): TrixState {
+  if (a.type === 'throwIn') {
+    const used = s.used.map((u, i) => (i === s.owner ? u.filter((c) => c !== 'trix') : u));
+    const redeals = s.redeals + 1;
+    const hands = dealCards(s.seed, s.deal, s.owner, redeals);
+    return { ...startDeal({ ...s, used }, s.deal, s.owner, hands), redeals, thrownInBy: seat };
+  }
+  const queue = s.throwInQueue.slice(1);
+  if (queue.length) return { ...s, throwInQueue: queue, turn: queue[0] };
+  return startPlayOrDoubling({ ...s, throwInQueue: [] });
 }
 
 function applyDoubling(s: TrixState, seat: number, a: TrixAction): TrixState {
@@ -307,8 +390,9 @@ function applyTrickPlay(s: TrixState, seat: number, card: Card): TrixState {
   return st;
 }
 
-function isPenalty(contract: Contract, c: Card) {
-  return (contract === 'king' && c === KING_OF_HEARTS) || (contract === 'queens' && isQueen(c)) || (contract === 'diamonds' && suitOf(c) === 'D');
+export function isPenalty(contract: Contract, c: Card) {
+  const all = contract === 'complex';
+  return ((all || contract === 'king') && c === KING_OF_HEARTS) || ((all || contract === 'queens') && isQueen(c)) || ((all || contract === 'diamonds') && suitOf(c) === 'D');
 }
 
 function nextTrixTurn(s: TrixState, from: number): number {
@@ -356,9 +440,9 @@ function finishDeal(s: TrixState, points: number[]): TrixState {
   return { ...st, phase: 'dealOver', turn: nextDealer(st) };
 }
 
-/** Who deals next: the same owner until their five contracts are done, then the next kingdom (to the right). */
+/** Who deals next: the same owner until their kingdom's contracts are done, then the next kingdom (to the right). */
 function nextDealer(s: TrixState): number {
-  return s.used[s.owner].length < 5 ? s.owner : next(s.owner);
+  return s.used[s.owner].length < dealsPerKingdom(s.config) ? s.owner : next(s.owner);
 }
 
 export function teamScores(scores: readonly number[]): [number, number] {
@@ -388,6 +472,9 @@ function apply(s: TrixState, seat: number, a: TrixAction): TrixState {
       return s.contract === 'trix' ? applyTrix(s, seat, a) : applyTrickPlay(s, seat, a.card);
     case 'pass':
       return applyTrix(s, seat, a);
+    case 'throwIn':
+    case 'keepHand':
+      return applyThrowIn(s, seat, a);
     case 'nextDeal': {
       const owner = nextDealer(s);
       return startDeal(s, s.deal + 1, owner, dealCards(s.seed, s.deal + 1, owner));
@@ -404,7 +491,10 @@ export interface TrixView {
   deal: number;
   owner: number;
   contract: Contract | null;
+  /** Contracts of a kingdom in this match (classic five or Complex + Trix). */
+  contracts: readonly Contract[];
   usedByOwner: Contract[];
+  thrownInBy: number | null;
   hand: Card[];
   handCounts: number[];
   turn: number;
@@ -436,7 +526,9 @@ function view(s: TrixState, seat: number): TrixView {
     deal: s.deal,
     owner: s.owner,
     contract: s.contract,
+    contracts: contractsFor(s.config),
     usedByOwner: s.used[s.owner],
+    thrownInBy: s.thrownInBy,
     hand: s.hands[seat].slice(),
     handCounts: s.hands.map((h) => h.length),
     turn: s.turn,

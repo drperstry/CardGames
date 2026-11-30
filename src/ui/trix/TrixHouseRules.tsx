@@ -18,14 +18,17 @@ export function TrixHouseRules() {
         <View style={{ marginTop: 8, marginBottom: 6 }}>
           <ChipRow
             label={t('ruleKingdoms')}
-            options={[1, 2, 3, 4].map((n) => ({ id: n, label: `${n} · ${n * 5} ${t('deals')}` }))}
+            options={[1, 2, 3, 4].map((n) => ({ id: n, label: `${n} · ${n * (rules.complex ? 2 : 5)} ${t('deals')}` }))}
             value={rules.kingdoms}
             onChange={(n) => set({ kingdoms: n })}
           />
         </View>
+        <Toggle label={t('ruleTrixComplex')} hint={t('ruleTrixComplexHint')} value={rules.complex} onChange={(v) => set({ complex: v })} />
         <Toggle label={t('rulePartners')} hint={t('rulePartnersHint')} value={rules.partners} onChange={(v) => set({ partners: v })} />
         <Toggle label={t('ruleTrixDouble')} hint={t('ruleTrixDoubleHint')} value={rules.allowDoubling} onChange={(v) => set({ allowDoubling: v })} />
         <Toggle label={t('ruleHeartLead')} hint={t('ruleHeartLeadHint')} value={rules.restrictHeartLead} onChange={(v) => set({ restrictHeartLead: v })} />
+        <Toggle label={t('ruleThrowIn')} hint={t('ruleThrowInHint')} value={rules.fourTwosThrowIn} onChange={(v) => set({ fourTwosThrowIn: v })} />
+        <Toggle label={t('ruleForcedDiscard')} hint={t('ruleForcedDiscardHint')} value={rules.forcedDiscard} onChange={(v) => set({ forcedDiscard: v })} />
         <Text style={styles.ruleFoot}>{t('rulesApplyHost')}</Text>
       </View>
     </>

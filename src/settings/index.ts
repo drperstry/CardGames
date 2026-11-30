@@ -15,7 +15,7 @@ export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubli
 
 export type TarneebHouseRules = Pick<TarneebConfig, 'targetScore' | 'dealerMustBid' | 'doubleOnFailedThirteen'>;
 
-export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead' | 'kingdoms'>;
+export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead' | 'kingdoms' | 'complex' | 'fourTwosThrowIn' | 'forcedDiscard'>;
 
 export type FourHundredHouseRules = Pick<FourHundredConfig, 'targetScore' | 'highBids' | 'reduceFiveSix' | 'risingMinBid' | 'risingTotal'>;
 
@@ -54,7 +54,7 @@ const DEFAULTS: Settings = {
   sound: true,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
   tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
-  trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4 },
+  trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4, complex: false, fourTwosThrowIn: false, forcedDiscard: false },
   fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
   basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
   spades: { targetScore: 500, allowNil: true, bagPenalty: true, blindNil: false },

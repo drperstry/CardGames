@@ -1,5 +1,5 @@
 import { rankOf, RANKS, suitOf, SUITS, type Card } from '../../engine/cards';
-import { KING_OF_HEARTS, legalTrickCards, legalTrixCards, trickWinner, trixEngine, type Contract, type TrixAction, type TrixState } from './engine';
+import { isPenalty, KING_OF_HEARTS, legalTrickCards, legalTrixCards, POINTS, trickWinner, trixEngine, type Contract, type TrixAction, type TrixState } from './engine';
 
 const r = (c: Card) => RANKS.indexOf(rankOf(c)); // 2=0 … A=12
 const suitLen = (hand: readonly Card[], s: string) => hand.filter((c) => suitOf(c) === s).length;
@@ -22,13 +22,23 @@ export function contractRisk(hand: readonly Card[], contract: Contract): number 
       const ease = hand.reduce((n, c) => n + (rankOf(c) === 'J' ? 4 : Math.max(0, 3 - Math.abs(r(c) - 9))), 0);
       return 40 - ease * 3;
     }
+    case 'complex':
+      return contractRisk(hand, 'king') + contractRisk(hand, 'queens') + contractRisk(hand, 'diamonds') + contractRisk(hand, 'ltoosh');
   }
 }
+
+/**
+ * Average contractRisk over random hands (measured over 20 000 random hands). In a Complex kingdom the owner
+ * picks whichever of the two contracts this hand is relatively best for, since the other one will be
+ * played on a fresh (average) hand.
+ */
+export const AVERAGE_RISK = { complex: 131, trix: 10 };
 
 function chooseContract(s: TrixState, legal: TrixAction[]): TrixAction {
   const hand = s.hands[s.turn];
   const options = legal.filter((a): a is Extract<TrixAction, { type: 'choose' }> => a.type === 'choose');
-  return options.sort((a, b) => contractRisk(hand, a.contract) - contractRisk(hand, b.contract))[0];
+  const rel = (c: Contract) => contractRisk(hand, c) - (s.config.complex && (c === 'complex' || c === 'trix') ? AVERAGE_RISK[c] : 0);
+  return options.sort((a, b) => rel(a.contract) - rel(b.contract))[0];
 }
 
 function chooseDouble(s: TrixState, seat: number, legal: TrixAction[]): TrixAction {
@@ -38,14 +48,16 @@ function chooseDouble(s: TrixState, seat: number, legal: TrixAction[]): TrixActi
   return safe ?? { type: 'doneDoubling' };
 }
 
-function isPenalty(contract: Contract, c: Card) {
-  return (contract === 'king' && c === KING_OF_HEARTS) || (contract === 'queens' && rankOf(c) === 'Q') || (contract === 'diamonds' && suitOf(c) === 'D');
+/** How much a penalty card costs its taker (used to dump the worst one first when void). */
+function penaltyValue(contract: Contract, c: Card): number {
+  if (!isPenalty(contract, c)) return 0;
+  return (c === KING_OF_HEARTS ? POINTS.king : 0) + (rankOf(c) === 'Q' ? POINTS.queen : 0) + (suitOf(c) === 'D' ? POINTS.diamond : 0);
 }
 
 function chooseTrickCard(s: TrixState, seat: number): Card {
   const contract = s.contract!;
   const hand = s.hands[seat];
-  const cards = legalTrickCards(hand, s.trick, contract, s.config.restrictHeartLead);
+  const cards = legalTrickCards(hand, s.trick, contract, s.config.restrictHeartLead, s.config.forcedDiscard);
   const byRankDesc = (xs: Card[]) => xs.slice().sort((a, b) => r(b) - r(a));
   const byRankAsc = (xs: Card[]) => xs.slice().sort((a, b) => r(a) - r(b));
 
@@ -61,7 +73,7 @@ function chooseTrickCard(s: TrixState, seat: number): Card {
   if (!following) {
     // Void: dump penalty cards first, then the highest card.
     const pen = cards.filter((c) => isPenalty(contract, c));
-    if (pen.length) return byRankDesc(pen)[0];
+    if (pen.length) return pen.slice().sort((a, b) => penaltyValue(contract, b) - penaltyValue(contract, a) || r(b) - r(a))[0];
     return byRankDesc(cards)[0];
   }
   const winnerCard = s.trick.find((p) => p.seat === trickWinner(s.trick))!.card;
@@ -73,7 +85,7 @@ function chooseTrickCard(s: TrixState, seat: number): Card {
   }
   // Must win: if last to play and the trick holds no penalty, win high to shed a big card; else lowest.
   const trickHasPenalty = s.trick.some((p) => isPenalty(contract, p.card));
-  if (s.trick.length === 3 && !trickHasPenalty && contract !== 'ltoosh') {
+  if (s.trick.length === 3 && !trickHasPenalty && contract !== 'ltoosh' && contract !== 'complex') {
     const nonPen = cards.filter((c) => !isPenalty(contract, c));
     return byRankDesc(nonPen.length ? nonPen : cards)[0];
   }
@@ -101,6 +113,8 @@ export function trixBot(s: TrixState, seat: number): TrixAction {
   switch (s.phase) {
     case 'choose':
       return chooseContract(s, legal);
+    case 'throwIn':
+      return { type: 'throwIn' }; // four 2s are a hopeless Trix hand
     case 'doubling':
       return chooseDouble(s, seat, legal);
     case 'playing':
@@ -112,7 +126,7 @@ export function trixBot(s: TrixState, seat: number): TrixAction {
 
 export function trixBotDelay(s: TrixState): number {
   if (s.phase === 'dealOver') return 2500;
-  if (s.phase === 'choose' || s.phase === 'doubling') return 900;
+  if (s.phase === 'choose' || s.phase === 'doubling' || s.phase === 'throwIn') return 900;
   if (s.contract === 'trix') return 450;
   return 550 + (s.trick.length === 3 ? 350 : 0);
 }

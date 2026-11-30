@@ -5,8 +5,8 @@ import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RANKS, SUIT_SYMBOL, suitOf, rankOf, type Card, type Suit } from '../../engine/cards';
-import { CONTRACTS, teamScores, type Contract, type TrixAction, type TrixView } from '../../games/trix/engine';
-import { t, useLang, type StringKey } from '../../i18n';
+import { teamScores, type Contract, type TrixAction, type TrixView } from '../../games/trix/engine';
+import { t, tf, useLang, type StringKey } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard } from '../PlayingCard';
@@ -20,8 +20,9 @@ const CONTRACT_KEY: Record<Contract, StringKey> = {
   diamonds: 'trixDiamonds',
   ltoosh: 'trixLtoosh',
   trix: 'trixTrix',
+  complex: 'trixComplex',
 };
-const CONTRACT_ICON: Record<Contract, string> = { king: 'K♥', queens: 'Q', diamonds: '♦', ltoosh: '✋', trix: 'J' };
+const CONTRACT_ICON: Record<Contract, string> = { king: 'K♥', queens: 'Q', diamonds: '♦', ltoosh: '✋', trix: 'J', complex: 'K♥Q♦' };
 
 export interface TrixTableProps {
   view: TrixView;
@@ -68,6 +69,11 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
           <Text style={styles.contractSub}>
             {t('kingdom')}: {name(view.owner)} · {view.deal + 1}/{view.totalDeals}
           </Text>
+          {view.contract === 'complex' || (view.phase === 'choose' && view.contracts.includes('complex')) ? (
+            <Text style={styles.complexHelp} numberOfLines={1}>
+              {t('complexHelp')}
+            </Text>
+          ) : null}
         </View>
       </View>
 
@@ -89,10 +95,11 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
           );
         })}
         <View style={styles.center} pointerEvents="none">
-          {view.phase === 'choose' ? (
+          {view.phase === 'choose' || view.phase === 'throwIn' ? (
             <Animated.View entering={ZoomIn} style={styles.notice}>
+              {view.thrownInBy !== null ? <Text style={styles.noticeAlert}>{tf('thrownIn', { name: name(view.thrownInBy) })}</Text> : null}
               <Text style={styles.noticeText}>
-                {name(view.owner)} · {t('chooseContract')}
+                {view.phase === 'throwIn' ? `${name(view.turn)} · ${t('ruleThrowIn')} …` : `${name(view.owner)} · ${t('chooseContract')}`}
               </Text>
             </Animated.View>
           ) : view.contract === 'trix' ? (
@@ -153,7 +160,7 @@ function Actions({ view, myTurn, onAction, name }: { view: TrixView; myTurn: boo
   if (myTurn && view.phase === 'choose') {
     return (
       <Animated.View entering={FadeIn} style={[styles.actions, styles.row]}>
-        {CONTRACTS.map((c) => {
+        {view.contracts.map((c) => {
           const available = view.legal.some((a) => a.type === 'choose' && a.contract === c);
           return (
             <Pressable
@@ -169,6 +176,17 @@ function Actions({ view, myTurn, onAction, name }: { view: TrixView; myTurn: boo
             </Pressable>
           );
         })}
+      </Animated.View>
+    );
+  }
+  if (myTurn && view.phase === 'throwIn') {
+    return (
+      <Animated.View entering={FadeIn} style={styles.actions}>
+        <Text style={styles.turnText}>{t('throwInPrompt')}</Text>
+        <View style={[styles.row, { marginTop: 6 }]}>
+          <GameButton variant="danger" label={t('throwIn')} onPress={() => tap({ type: 'throwIn' })} />
+          <GameButton variant="ghost" label={t('keepHand')} onPress={() => tap({ type: 'keepHand' })} />
+        </View>
       </Animated.View>
     );
   }
@@ -317,7 +335,9 @@ const styles = StyleSheet.create({
   table: { flex: 1, margin: 10, borderRadius: 140, backgroundColor: colors.feltLight, borderWidth: 6, borderColor: '#3B2A17', alignItems: 'center', justifyContent: 'center', ...shadow },
   center: { alignItems: 'center', justifyContent: 'center' },
   notice: { backgroundColor: colors.panel, borderRadius: radius.lg, paddingHorizontal: 18, paddingVertical: 12, borderWidth: 1, borderColor: colors.panelBorder },
-  noticeText: { color: colors.goldSoft, fontWeight: '700' },
+  noticeText: { color: colors.goldSoft, fontWeight: '700', textAlign: 'center' },
+  noticeAlert: { color: colors.text, fontWeight: '800', textAlign: 'center', marginBottom: 4 },
+  complexHelp: { color: colors.textDim, fontSize: 11, textAlign: 'center', marginTop: 2 },
   myExposed: { position: 'absolute', bottom: 10, flexDirection: 'row', gap: 4 },
   layoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', minWidth: 120 },
   layoutEmpty: { borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center' },
