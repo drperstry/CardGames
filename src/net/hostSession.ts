@@ -73,6 +73,8 @@ export class HostSession<State, Action, View, Config = unknown> {
   private timedOutSeat: number | null = null;
   private readonly scheduler: Scheduler;
   private started = false;
+  /** The link to remote players is down (relay reconnecting): their clocks must not run. */
+  private linkDown = false;
   private readonly makeToken: () => string;
 
   constructor(
@@ -205,6 +207,35 @@ export class HostSession<State, Action, View, Config = unknown> {
     });
     this.broadcast();
     this.scheduleBots();
+  }
+
+  /**
+   * The transport lost its link to remote players (e.g. the host's relay socket dropped).
+   * Turn clocks stop so nobody is auto-played for a move they couldn't see; bots keep playing.
+   * When the link is back, every player gets the full state again with a fresh clock.
+   */
+  setLinkDown(down: boolean) {
+    if (this.linkDown === down) return;
+    this.linkDown = down;
+    if (down) {
+      this.turnGen++;
+      this.clearTurnTimer();
+      this.broadcast(); // local players see the clock stop
+    } else {
+      this.resync();
+    }
+  }
+
+  get isLinkDown() {
+    return this.linkDown;
+  }
+
+  /** Resend welcome + state to every connected player (after a transport resumed). */
+  resync() {
+    this.seats.forEach((s, i) => {
+      if (s.conn) this.welcome(i);
+    });
+    this.broadcast();
   }
 
   dispose() {
@@ -342,7 +373,7 @@ export class HostSession<State, Action, View, Config = unknown> {
     if (this.turnArmedSeq === this.seq && this.turnTimer !== null) return;
     this.clearTurnTimer();
     this.turnArmedSeq = this.seq;
-    if (!ms || !this.started || this.engine.isOver(this.state)) return;
+    if (!ms || !this.started || this.linkDown || this.engine.isOver(this.state)) return;
     const humans = this.engine.pendingSeats(this.state).filter((s) => !this.isBotControlled(s));
     if (!humans.length) return;
     const gen = ++this.turnGen;

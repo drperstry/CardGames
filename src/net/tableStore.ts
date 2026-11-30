@@ -85,7 +85,14 @@ export async function hostOnlineTable(gameId: string, name: string): Promise<str
   leaveTable();
   const session = newHostSession(gameId);
   const client = attachLocalPlayer(session, name);
-  const relay = hostOnRelay(getRelayUrl(), (conn) => session.attach(conn));
+  const relay = hostOnRelay(getRelayUrl(), (conn) => session.attach(conn), {
+    // Our link to the relay dropped: the room waits for us; pause turn clocks until we're back.
+    onStatus: (status) => {
+      session.setLinkDown(status === 'reconnecting');
+      bump();
+    },
+    onResumed: () => session.resync(),
+  });
   active = { kind: 'host', gameId, client, session, relay, started: false };
   bump();
   try {

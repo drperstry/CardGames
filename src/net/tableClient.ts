@@ -27,6 +27,8 @@ export interface TableSnapshot<View> {
   started: boolean;
   /** Machine-readable reason for `status: 'error'` (e.g. 'kicked'). */
   errorCode: string | null;
+  /** The host's own link dropped; the relay holds the room while it reconnects. */
+  hostAway: boolean;
 }
 
 export interface TableClientOptions {
@@ -69,6 +71,7 @@ export class TableClient<View, Action> {
     timedOutAt: null,
     started: true,
     errorCode: null,
+    hostAway: false,
   };
   private listeners = new Set<(s: TableSnapshot<View>) => void>();
   private seq = 0;
@@ -97,6 +100,7 @@ export class TableClient<View, Action> {
 
   private open(conn: ClientSideConnection) {
     this.conn = conn;
+    if (this.snap.hostAway) this.set({ hostAway: false }); // a new link: the relay re-announces if the host is still away
     conn.onMessage((m: HostMsg) => {
       if (conn !== this.conn) return; // stale link
       switch (m.t) {
@@ -118,6 +122,9 @@ export class TableClient<View, Action> {
           return this.set({ chat: [...this.snap.chat, { seat: m.seat, text: m.text, at: this.now() }].slice(-50) });
         case 'emote':
           return this.set({ emotes: [...this.snap.emotes, { seat: m.seat, id: m.id, at: this.now() }].slice(-10) });
+        case 'link':
+          // The host's clock is paused while it is away; drop our local countdown too.
+          return this.set(m.host === 'away' ? { hostAway: true, turnEndsAt: null } : { hostAway: false });
         case 'rejected':
         case 'pong':
           return;

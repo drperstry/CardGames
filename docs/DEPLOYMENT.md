@@ -24,10 +24,17 @@ One small instance handles thousands of tables.
 | Port | `$PORT` (default `8787`) |
 | Health check | `GET /healthz` → `{"ok":true,"rooms":N,"clients":N}` |
 | Protocol | WebSocket upgrade on any path; clients need **TLS (`wss://`)** in production |
-| Optional env | `MAX_ROOMS` (default 5000) |
+| Optional env | `MAX_ROOMS` (default 5000), `HOST_GRACE_MS` (default 90000) |
 
 Built-in protections: 64 KB max frame, 12 players per room, per-connection rate limiting,
 ping/pong heartbeat that drops dead connections every 20s, graceful shutdown on SIGTERM.
+
+Host link recovery: if a host's connection drops without leaving (network switch, app sent to the
+background), the relay keeps the room for `HOST_GRACE_MS`. Players stay connected and see "Host
+disconnected — waiting…", their messages are buffered (up to 200 per room), and the host's app
+reconnects automatically with the room's secret token (only the host gets it). A host that leaves
+on purpose closes the room at once. Rooms live in memory, so a relay restart still ends every game —
+run one instance (or sticky sessions by room code) and deploy outside peak hours.
 
 ### Option A — Fly.io (config included)
 

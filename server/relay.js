@@ -9,9 +9,18 @@
  *   client → ws://relay/?room=CODE            (host receives {t:'peer-open', peer})
  *   client frames → host as {t:'peer-msg', peer, data}
  *   host {t:'to-peer', peer, data} → client receives `data` verbatim
- *   client close → host gets {t:'peer-close', peer}; host close → room closed
+ *   client close → host gets {t:'peer-close', peer}
+ *
+ * Host link recovery: the `room` message also carries a secret `token`. If the
+ * host's socket drops without first sending {t:'close-room'}, the room stays open
+ * for `hostGraceMs`: clients stay connected and get {t:'link', host:'away'}, and
+ * their frames are buffered. The host resumes with ?role=host&room=CODE&token=T,
+ * gets {t:'room', code, token, resumed:true, peers:[ids]} followed by the
+ * buffered frames, and clients get {t:'link', host:'back'}. When the grace
+ * period runs out the room closes (clients: 4001 'host left').
  */
 const http = require('http');
+const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const MAX_FRAME = 64 * 1024;
@@ -20,6 +29,10 @@ const MAX_ROOMS = Number(process.env.MAX_ROOMS || 5000);
 /** Token bucket per socket: sustained msgs/sec and burst. Card games are slow; this is generous. */
 const RATE_PER_SEC = 20;
 const RATE_BURST = 60;
+/** How long a room waits for its host to come back after an unexpected drop. */
+const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS || 90000);
+/** Client frames kept per room while the host is away (older ones are dropped). */
+const MAX_BUFFERED = 200;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 function makeCode(rooms) {
@@ -43,8 +56,9 @@ function rateLimiter(perSec, burst) {
   };
 }
 
-function createRelayServer({ port = 8787, host } = {}) {
-  const rooms = new Map(); // code -> { host, peers: Map<id, ws>, nextId }
+function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = {}) {
+  // code -> { host: ws | null, token, peers: Map<id, ws>, nextId, buffer: frames while host away, awayTimer }
+  const rooms = new Map();
   // Plain HTTP for health checks (load balancers, Fly/Render/Railway); WebSocket upgrades on any path.
   const server = http.createServer((req, res) => {
     if (req.url === '/healthz' || req.url === '/') {
@@ -78,14 +92,50 @@ function createRelayServer({ port = 8787, host } = {}) {
       fn(buf);
     };
 
+    const closeRoom = (room) => {
+      if (rooms.get(room.code) !== room) return;
+      rooms.delete(room.code);
+      if (room.awayTimer) clearTimeout(room.awayTimer);
+      room.peers.forEach((p) => p.close(4001, 'host left'));
+    };
+    const toPeers = (room, obj) => room.peers.forEach((p) => sendJson(p, obj));
+    /** Frames for the host go straight through, or wait in the buffer while it is away. */
+    const toHost = (room, obj) => {
+      if (room.host) return sendJson(room.host, obj);
+      room.buffer.push(obj);
+      if (room.buffer.length > MAX_BUFFERED) room.buffer.shift();
+    };
+
     if (role === 'host') {
-      if (rooms.size >= MAX_ROOMS) {
-        ws.close(4003, 'server busy');
-        return;
+      let room;
+      if (code) {
+        // Resume: the host's link dropped and it is coming back with its secret.
+        room = rooms.get(code);
+        const token = url.searchParams.get('token') || '';
+        if (!room || !room.token || token.length !== room.token.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(room.token))) {
+          ws.close(4004, 'room not found');
+          return;
+        }
+        if (room.host) room.host.terminate(); // half-open old link
+        room.host = ws;
+        if (room.awayTimer) clearTimeout(room.awayTimer);
+        room.awayTimer = null;
+        sendJson(ws, { t: 'room', code: room.code, token: room.token, resumed: true, peers: [...room.peers.keys()] });
+        room.buffer.splice(0).forEach((m) => {
+          // Drop frames from clients that left while the host was away.
+          if (m.t !== 'peer-msg' || room.peers.has(m.peer)) sendJson(ws, m);
+        });
+        toPeers(room, { t: 'link', host: 'back' });
+      } else {
+        if (rooms.size >= MAX_ROOMS) {
+          ws.close(4003, 'server busy');
+          return;
+        }
+        room = { host: ws, peers: new Map(), nextId: 1, code: makeCode(rooms), token: crypto.randomBytes(18).toString('base64url'), buffer: [], awayTimer: null };
+        rooms.set(room.code, room);
+        sendJson(ws, { t: 'room', code: room.code, token: room.token });
       }
-      const room = { host: ws, peers: new Map(), nextId: 1, code: makeCode(rooms) };
-      rooms.set(room.code, room);
-      sendJson(ws, { t: 'room', code: room.code });
+      let leaving = false;
       ws.on('message', guard((buf) => {
         let m;
         try {
@@ -98,11 +148,18 @@ function createRelayServer({ port = 8787, host } = {}) {
           if (peer && peer.readyState === 1) peer.send(typeof m.data === 'string' ? m.data : JSON.stringify(m.data));
         } else if (m && m.t === 'kick') {
           room.peers.get(m.peer)?.close(4000, 'kicked');
+        } else if (m && m.t === 'close-room') {
+          leaving = true;
+          closeRoom(room);
         }
       }));
       ws.on('close', () => {
-        rooms.delete(room.code);
-        room.peers.forEach((p) => p.close(4001, 'host left'));
+        if (room.host !== ws) return; // replaced by a resumed link
+        if (leaving || !hostGraceMs) return closeRoom(room);
+        // Unexpected drop: hold the room for the host to come back.
+        room.host = null;
+        toPeers(room, { t: 'link', host: 'away' });
+        room.awayTimer = setTimeout(() => closeRoom(room), hostGraceMs);
       });
       return;
     }
@@ -118,13 +175,15 @@ function createRelayServer({ port = 8787, host } = {}) {
     }
     const id = room.nextId++;
     room.peers.set(id, ws);
-    sendJson(room.host, { t: 'peer-open', peer: id });
+    // While the host is away a new peer is announced in the resume message's peer list.
+    if (room.host) sendJson(room.host, { t: 'peer-open', peer: id });
+    else sendJson(ws, { t: 'link', host: 'away' });
     ws.on('message', guard((buf) => {
-      sendJson(room.host, { t: 'peer-msg', peer: id, data: buf.toString() });
+      toHost(room, { t: 'peer-msg', peer: id, data: buf.toString() });
     }));
     ws.on('close', () => {
       room.peers.delete(id);
-      sendJson(room.host, { t: 'peer-close', peer: id });
+      if (room.host) sendJson(room.host, { t: 'peer-close', peer: id });
     });
   });
 
@@ -140,6 +199,7 @@ function createRelayServer({ port = 8787, host } = {}) {
   const close = () =>
     new Promise((r) => {
       clearInterval(heartbeat);
+      rooms.forEach((r) => r.awayTimer && clearTimeout(r.awayTimer));
       wss.clients.forEach((c) => c.terminate());
       wss.close(() => server.close(() => r()));
     });

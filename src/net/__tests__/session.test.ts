@@ -360,6 +360,191 @@ describe('relay transport (integration)', () => {
   });
 });
 
+describe('host link recovery over the relay', () => {
+  let relay: { close(): Promise<void>; rooms: Map<string, { host: { terminate(): void } | null; peers: Map<number, unknown> }> };
+  const port = 19887 + Math.floor(Math.random() * 1000);
+  const url = `ws://127.0.0.1:${port}`;
+  beforeAll(() => {
+    relay = createRelayServer({ port, host: '127.0.0.1', hostGraceMs: 400 });
+  });
+  afterAll(async () => {
+    await relay.close();
+  });
+
+  async function hostedTable() {
+    const { session } = makeSession(3);
+    const statuses: string[] = [];
+    const host = hostOnRelay(url, (conn) => session.attach(conn), {
+      backoffMs: [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+      onStatus: (st) => {
+        statuses.push(st);
+        session.setLinkDown(st === 'reconnecting');
+      },
+      onResumed: () => session.resync(),
+    });
+    const code = await host.code;
+    return { session, host, code, statuses };
+  }
+
+  /** Simulate the host's network dropping (no close frame, no close-room). */
+  const dropHostLink = (code: string) => relay.rooms.get(code)!.host!.terminate();
+
+  it('the room survives a host drop: clients wait, their moves are delivered when the host is back', async () => {
+    const { session, host, code, statuses } = await hostedTable();
+    const remote = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'Remote');
+    await waitFor(() => remote.snapshot.status === 'seated');
+    session.start();
+    await waitFor(() => remote.snapshot.view?.phase === 'bidding');
+    expect(remote.snapshot.seat).toBe(0);
+
+    dropHostLink(code);
+    await waitFor(() => remote.snapshot.hostAway);
+    expect(host.status === 'reconnecting' || host.status === 'online').toBe(true);
+    // The remote player bids while the host is away: the relay holds the message.
+    remote.act({ type: 'bid', call: 'pass' });
+    await waitFor(() => host.status === 'online' && !remote.snapshot.hostAway);
+    expect(statuses).toEqual(['online', 'reconnecting', 'online']);
+    await waitFor(() => session.getState().bids.length === 1);
+    expect(session.getState().bids[0]).toMatchObject({ seat: 0 });
+    // Same seat, never handed to a bot, and the state reached the client again.
+    expect(remote.snapshot.status).toBe('seated');
+    expect(remote.snapshot.seat).toBe(0);
+    expect(session.seatInfo()[0]).toMatchObject({ kind: 'human', connected: true, name: 'Remote' });
+    await waitFor(() => remote.snapshot.view?.bids.length === 1);
+    remote.leave();
+    host.close();
+    session.dispose();
+  });
+
+  it('a player who joins while the host is away is seated once it is back', async () => {
+    const { session, host, code } = await hostedTable();
+    dropHostLink(code);
+    await waitFor(() => host.status === 'reconnecting');
+    const late = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'Late');
+    await waitFor(() => late.snapshot.status === 'seated');
+    expect(late.snapshot.seat).toBe(0);
+    expect(session.seatInfo()[0].name).toBe('Late');
+    late.leave();
+    host.close();
+    session.dispose();
+  });
+
+  it('a peer that leaves while the host is away is dropped on resume', async () => {
+    const { session, host, code } = await hostedTable();
+    const a = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'A');
+    await waitFor(() => a.snapshot.status === 'seated');
+    session.start();
+    dropHostLink(code);
+    await waitFor(() => a.snapshot.hostAway);
+    a.leave();
+    await waitFor(() => host.status === 'online');
+    await waitFor(() => !session.seatInfo()[0].connected);
+    host.close();
+    session.dispose();
+  });
+
+  it('when the host does not come back in time the room closes for everyone', async () => {
+    const { session, host, code } = await hostedTable();
+    const remote = new TableClient<BalootView, BalootAction>(() => joinOnRelay(url, code), 'Remote', { backoffMs: [10] });
+    await waitFor(() => remote.snapshot.status === 'seated');
+    session.start();
+    // Keep the host off the relay: every resume attempt is refused until the room is gone.
+    const realWs = globalThis.WebSocket;
+    (globalThis as { WebSocket: unknown }).WebSocket = class {
+      readyState = 3;
+      onclose: ((e: { code: number }) => void) | null = null;
+      onmessage = null;
+      constructor() {
+        setTimeout(() => this.onclose?.({ code: 1006 }), 5);
+      }
+      send() {}
+      close() {}
+    };
+    try {
+      dropHostLink(code);
+      await waitFor(() => remote.snapshot.status === 'closed', 3000);
+      expect(relay.rooms.has(code)).toBe(false);
+    } finally {
+      (globalThis as { WebSocket: unknown }).WebSocket = realWs;
+    }
+    // The host gets refused with "room not found" and gives up; bots take the remote seat.
+    await waitFor(() => host.status === 'closed', 3000);
+    expect(session.seatInfo()[0]).toMatchObject({ kind: 'human', connected: false }); // a bot plays for them
+    host.close();
+    session.dispose();
+  });
+
+  it('leaving on purpose closes the room at once (no grace period)', async () => {
+    const { session, host, code } = await hostedTable();
+    const remote = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'Remote');
+    await waitFor(() => remote.snapshot.status === 'seated');
+    host.close();
+    await waitFor(() => remote.snapshot.status === 'closed', 300);
+    expect(relay.rooms.has(code)).toBe(false);
+    expect(host.status).toBe('closed');
+    session.dispose();
+  });
+
+  it('nobody can take over a room without its secret', async () => {
+    const { session, host, code } = await hostedTable();
+    const ws = new WebSocket(`${url}/?role=host&room=${code}&token=guess`);
+    const closeCode = await new Promise<number>((r) => (ws.onclose = (e) => r(e.code)));
+    expect(closeCode).toBe(4004);
+    expect(host.status).toBe('online');
+    const remote = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'Remote');
+    await waitFor(() => remote.snapshot.status === 'seated');
+    remote.leave();
+    host.close();
+    session.dispose();
+  });
+});
+
+describe('HostSession link down', () => {
+  it('pauses the turn clock while remote players cannot see the table, and restarts it fresh after', async () => {
+    const scheduler = manualScheduler();
+    let now = 1000;
+    const session = new HostSession(balootEngine, { targetScore: 152 }, 5, { seatCount: 4, bot: balootBot, scheduler, turnTimeoutMs: 20000, now: () => now });
+    const { client } = connect(session, 'Ali');
+    await settle();
+    session.start();
+    await settle();
+    // Seat 0 is a human; make sure it's their turn to see a clock.
+    while (!session.getState() || !balootEngine.pendingSeats(session.getState()).includes(0)) {
+      if (!scheduler.runNext()) break;
+      await settle();
+    }
+    expect(client.snapshot.turnEndsAt).not.toBeNull();
+    session.setLinkDown(true);
+    await settle();
+    expect(session.isLinkDown).toBe(true);
+    expect(client.snapshot.turnEndsAt).toBeNull();
+    // Nothing auto-plays for the human while the link is down.
+    const before = session.getState();
+    scheduler.runAll();
+    expect(session.getState()).toBe(before);
+    now += 60000;
+    session.setLinkDown(false);
+    await settle();
+    // A full clock again (the host's time moved on a minute; the client counts from its own clock).
+    expect(client.snapshot.turnEndsAt! - Date.now()).toBeGreaterThan(19000);
+  });
+
+  it('clients drop their countdown when the relay says the host is away', async () => {
+    const [clientEnd, hostEnd] = createLoopbackPair<ClientMsg, HostMsg>();
+    const client = new TableClient<BalootView, BalootAction>(clientEnd, 'A');
+    hostEnd.send({ t: 'welcome', seat: 1, token: 'x', gameId: 'baloot' });
+    hostEnd.send({ t: 'state', seq: 1, view: {}, pending: [1], seats: [], turnMs: 5000, turnTotalMs: 20000 });
+    await settle();
+    expect(client.snapshot.turnEndsAt).not.toBeNull();
+    hostEnd.send({ t: 'link', host: 'away' });
+    await settle();
+    expect(client.snapshot).toMatchObject({ hostAway: true, turnEndsAt: null });
+    hostEnd.send({ t: 'link', host: 'back' });
+    await settle();
+    expect(client.snapshot.hostAway).toBe(false);
+  });
+});
+
 async function waitFor(pred: () => boolean, ms = 3000) {
   const start = Date.now();
   while (!pred()) {

@@ -6,7 +6,7 @@ import { kickSeat, leaveTable, sitAt, startHostedGame, swapSeats, useTable } fro
 import { TABLE_VIEWS } from '../ui/tables';
 import { hasTeams } from '../games/registry';
 import { Avatar, Backdrop, GameButton } from '../ui/kit';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { TurnClockContext } from '../ui/table/shared';
 import { RulesButton, TurnClockBadge } from '../ui/table/TableOverlay';
 import { QuickChat } from '../ui/table/QuickChat';
@@ -19,6 +19,14 @@ export default function TableScreen() {
   // Bots are named by the host; show them in the viewer's language.
   const seats = (snap?.seats ?? []).map((s) => (s.kind === 'bot' ? { ...s, name: `${t('bot')} ${localDigits(s.seat + 1)}` } : s));
   useTableSounds(snap?.view ?? null, snap?.seat ?? null);
+  // The "room closed" notice shows for a few seconds, then gets out of the way.
+  const relayClosed = table?.relay?.status === 'closed' && table.kind === 'host';
+  const [closedSeen, setClosedSeen] = useState(false);
+  useEffect(() => {
+    if (!relayClosed) return;
+    const h = setTimeout(() => setClosedSeen(true), 6000);
+    return () => clearTimeout(h);
+  }, [relayClosed]);
 
   const leave = () => {
     leaveTable();
@@ -124,6 +132,17 @@ export default function TableScreen() {
     );
   }
 
+  // Host: our relay link dropped (room held for us) or was lost for good. Joiner: the host is away.
+  const relayStatus = table.relay?.status;
+  const linkBanner =
+    relayStatus === 'reconnecting'
+      ? { text: t('hostLinkLost'), sub: t('hostLinkLostSub'), closed: false }
+      : relayStatus === 'closed' && table.kind === 'host' && !closedSeen
+        ? { text: t('roomClosedBots'), sub: null, closed: true }
+        : snap.hostAway && snap.status === 'seated'
+          ? { text: t('hostAway'), sub: t('clockPaused'), closed: false }
+          : null;
+
   return (
     <TurnClockContext.Provider value={{ endsAt: snap.turnEndsAt, totalMs: snap.turnTotalMs, pending: snap.pending }}>
     <View style={{ flex: 1 }}>
@@ -131,6 +150,15 @@ export default function TableScreen() {
       <QuickChat emotes={snap.emotes} seats={seats} mySeat={snap.seat} onEmote={(id) => table.client.emote(id)} />
       <TurnClockBadge myTurn={snap.seat !== null && snap.pending.includes(snap.seat)} timedOutAt={snap.timedOutAt} />
       <RulesButton rules={snap.rules} />
+      {linkBanner ? (
+        <View style={[styles.reconnecting, linkBanner.closed && styles.linkClosed]} pointerEvents="none" accessibilityLiveRegion="polite">
+          {linkBanner.closed ? null : <ActivityIndicator color={colors.ink} />}
+          <View style={styles.linkTexts}>
+            <Text style={[styles.reconnectingText, styles.linkText, linkBanner.closed && { color: colors.text }]}>{linkBanner.text}</Text>
+            {linkBanner.sub ? <Text style={styles.linkSub}>{linkBanner.sub}</Text> : null}
+          </View>
+        </View>
+      ) : null}
       {snap.status === 'reconnecting' ? (
         <View style={styles.reconnecting} pointerEvents="box-none">
           <ActivityIndicator color={colors.ink} />
@@ -195,7 +223,11 @@ const styles = StyleSheet.create({
   clockMine: { backgroundColor: colors.gold, borderColor: colors.gold },
   clockUrgent: { backgroundColor: colors.danger, borderColor: colors.danger },
   clockText: { color: colors.text, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  reconnecting: { position: 'absolute', top: 60, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
-  reconnectingText: { color: colors.ink, fontWeight: '800' },
+  reconnecting: { position: 'absolute', top: 60, alignSelf: 'center', maxWidth: '92%', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
+  reconnectingText: { color: colors.ink, fontWeight: '800', textAlign: 'center' },
+  linkText: { fontSize: 14 },
+  linkTexts: { flexShrink: 1, alignItems: 'center' },
+  linkSub: { color: colors.ink, fontSize: 12, opacity: 0.8 },
+  linkClosed: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder },
   reconnectNow: { color: colors.ink, textDecorationLine: 'underline', fontWeight: '700' },
 });

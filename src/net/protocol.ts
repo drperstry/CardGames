@@ -35,7 +35,9 @@ export type HostMsg =
   | { t: 'error'; code: 'version' | 'full' | 'bad-message' | 'kicked'; message: string }
   | { t: 'chat'; seat: number; text: string }
   | { t: 'emote'; seat: number; id: string }
-  | { t: 'pong'; at: number };
+  | { t: 'pong'; at: number }
+  /** Sent by the internet relay (not the host): the host's link dropped / came back. */
+  | { t: 'link'; host: 'away' | 'back' };
 
 /** A bidirectional message pipe to one peer. Implemented by every transport. */
 export interface Connection<Out, In> {
