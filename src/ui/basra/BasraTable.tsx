@@ -25,7 +25,10 @@ export function BasraTable({ view, seats, onAction, onLeave }: BasraTableProps) 
   useLang();
   const insets = useSafeAreaInsets();
   const me = view.seat;
-  const rel = (seat: number) => POS[(seat - me + 4) % 4];
+  const n = view.players === 2 ? 2 : 4;
+  // Head to head: the opponent sits across (top). Four players: physical anticlockwise order.
+  const rel = (seat: number) => POS[n === 2 ? (seat === me ? 0 : 2) : (seat - me + 4) % 4];
+  const sides = sideLabels(n);
   const myTurn = view.turn === me && view.legal.length > 0;
   const myTeam = team(me);
   const [picked, setPicked] = useState<Card | null>(null);
@@ -43,8 +46,8 @@ export function BasraTable({ view, seats, onAction, onLeave }: BasraTableProps) 
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <View style={styles.scores}>
-          <TeamScore label={t('us')} color={colors.us} score={view.scores[myTeam]} pile={view.pileCounts[myTeam]} basras={view.basras[myTeam].length} />
-          <TeamScore label={t('them')} color={colors.them} score={view.scores[1 - myTeam]} pile={view.pileCounts[1 - myTeam]} basras={view.basras[1 - myTeam].length} />
+          <TeamScore label={sides.mine} color={colors.us} score={view.scores[myTeam]} pile={view.pileCounts[myTeam]} basras={view.basras[myTeam].length} />
+          <TeamScore label={sides.theirsShort} color={colors.them} score={view.scores[1 - myTeam]} pile={view.pileCounts[1 - myTeam]} basras={view.basras[1 - myTeam].length} />
         </View>
         <View style={styles.contract} accessibilityLabel={`${t('bsPack')} ${view.stockCount} · ${t('ruleTarget')} ${view.targetScore}`}>
           <Text style={styles.contractText}>
@@ -54,8 +57,8 @@ export function BasraTable({ view, seats, onAction, onLeave }: BasraTableProps) 
       </View>
 
       <FeltTable>
-        {[1, 2, 3].map((offset) => {
-          const seat = (me + offset) % 4;
+        {Array.from({ length: n - 1 }, (_x, i) => i + 1).map((offset) => {
+          const seat = (me + offset) % n;
           return (
             <SeatBadge
               key={seat}
@@ -96,6 +99,13 @@ export function BasraTable({ view, seats, onAction, onLeave }: BasraTableProps) 
       <Summary view={view} me={me} onAction={onAction} onLeave={onLeave} seats={seats} />
     </Backdrop>
   );
+}
+
+/** Column/score labels: "Us/Them" for partnerships, "You/Opponent" head to head. */
+function sideLabels(players: number) {
+  return players === 2
+    ? { mine: t('you'), theirs: t('bsOpponent'), theirsShort: t('bsRival') }
+    : { mine: t('us'), theirs: t('them'), theirsShort: t('them') };
 }
 
 function TeamScore({ label, color, score, pile, basras }: { label: string; color: string; score: number; pile: number; basras: number }) {
@@ -269,6 +279,7 @@ function Summary({
   const canDeal = view.legal.some((a) => a.type === 'nextRound');
   const myTeam = team(me);
   const cols = [myTeam, 1 - myTeam];
+  const sides = sideLabels(view.players);
   return (
     <AppModal visible={visible} transparent animationType="fade">
       <View style={styles.backdrop}>
@@ -276,13 +287,13 @@ function Summary({
         <View style={styles.card}>
           <Text style={styles.title}>
             {view.phase === 'gameOver' && view.winnerTeam !== null
-              ? `${view.winnerTeam === myTeam ? t('us') : t('them')} ${t('winner')}`
+              ? `${view.players === 2 ? (seats[view.winnerTeam]?.name ?? '') : view.winnerTeam === myTeam ? t('us') : t('them')} ${t('winner')}`
               : `${t('round')} ${r.round + 1}`}
           </Text>
           <View style={styles.sheetRow}>
             <Text style={[styles.cell, styles.nameCell, styles.label]} />
-            <Text style={[styles.cell, styles.head, { color: colors.us }]}>{t('us')}</Text>
-            <Text style={[styles.cell, styles.head, { color: colors.them }]}>{t('them')}</Text>
+            <Text style={[styles.cell, styles.head, { color: colors.us }]}>{sides.mine}</Text>
+            <Text style={[styles.cell, styles.head, { color: colors.them }]}>{sides.theirs}</Text>
           </View>
           {ROWS.map((row) => (
             <View key={row.key} style={[styles.sheetRow, row.key === 'total' && styles.totalRow]}>
@@ -312,7 +323,7 @@ function Summary({
           {r.carryAfter ? <Text style={styles.ruleNote}>🔁 {t('bsCarry')} (+{r.carryAfter})</Text> : null}
           {r.lastTakerTeam !== null ? (
             <Text style={styles.ruleNote}>
-              {t('bsLastCards')} {r.lastTakerTeam === myTeam ? t('us') : t('them')}
+              {t('bsLastCards')} {r.lastTakerTeam === myTeam ? sides.mine : sides.theirs}
             </Text>
           ) : null}
           <Text style={styles.ruleNote}>{t('bsWinRule')}</Text>

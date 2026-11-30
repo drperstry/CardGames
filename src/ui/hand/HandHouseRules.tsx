@@ -7,12 +7,13 @@ import { Text } from '../Text';
 import { colors, radius } from '../theme';
 
 /** pagat's main rules (Jordan / Lebanon / Palestine) and the Saudi Hand differences documented by Jawaker. */
-const PRESETS: Record<'levant' | 'saudi', Rules> = {
+type RulePreset = Omit<Rules, 'players'>;
+const PRESETS: Record<'levant' | 'saudi', RulePreset> = {
   levant: { rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
   saudi: { rounds: 5, openMin: 51, wilds: 'jokers', escalate: true, aceLowOne: true, dealerRule: 'loser' },
 };
 
-const sameRules = (a: Rules, b: Rules) => (Object.keys(a) as (keyof Rules)[]).every((k) => a[k] === b[k]);
+const sameRules = (a: Rules, preset: RulePreset) => (Object.keys(preset) as (keyof RulePreset)[]).every((k) => a[k] === preset[k]);
 
 export function HandHouseRules() {
   const { t } = useLang();
@@ -23,6 +24,10 @@ export function HandHouseRules() {
     <>
       <Text style={styles.section}>{t('houseRules')}</Text>
       <View style={styles.note}>
+        <Text style={styles.toggleLabel}>{t('rulePlayers')}</Text>
+        <View style={styles.chips}>
+          <ChipRow label={t('rulePlayers')} options={[2, 3, 4].map((n) => ({ id: n, label: `👤 ${n}` }))} value={rules.players} onChange={(n) => set({ players: n })} />
+        </View>
         <Text style={styles.toggleLabel}>{t('hdPreset')}</Text>
         <View style={styles.chips}>
           <ChipRow

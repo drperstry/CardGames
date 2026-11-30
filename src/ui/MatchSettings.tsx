@@ -139,6 +139,7 @@ const RULE_LABELS: Record<string, StringKey> = {
   reduceFiveSix: 'ruleReduceFiveSix',
   risingMinBid: 'ruleRisingMinBid',
   risingTotal: 'ruleRisingTotal',
+  players: 'rulePlayers',
   sevenDiamonds: 'ruleKomi',
   jackDoubleBasra: 'ruleJackDouble',
   allowNil: 'ruleNil',
@@ -156,6 +157,7 @@ const RULE_LABELS: Record<string, StringKey> = {
 };
 
 function ruleValue(key: string, v: string | number | boolean): string {
+  if (key === 'players') return String(v);
   if (key === 'turnSeconds') return formatSeconds(Number(v));
   if (key === 'botSpeed') return t(SPEEDS.find((s) => s.id === v)?.key ?? 'speedNormal');
   if (key === 'highBids') return v === 'pagat' ? t('ruleHighPagat') : t('ruleHighJawaker');

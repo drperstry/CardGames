@@ -1,5 +1,8 @@
 import { balootBot } from '../../games/baloot/bot';
 import { balootEngine, strictPlays, type BalootAction, type BalootView } from '../../games/baloot/engine';
+import { basraBot } from '../../games/basra/bot';
+import { basraEngine, type BasraView } from '../../games/basra/engine';
+import { getGameDef, hasTeams, seatsFor } from '../../games/registry';
 import { heartsBot } from '../../games/hearts/bot';
 import { heartsEngine } from '../../games/hearts/engine';
 import { HostSession, type Scheduler } from '../hostSession';
@@ -10,6 +13,9 @@ import { TableClient } from '../tableClient';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { createRelayServer } = require('../../../server/relay.js');
+
+// The registry reads house rules from settings (device storage); not needed here.
+jest.mock('../../settings', () => ({ getSettings: () => ({}) }));
 
 const settle = () => new Promise((r) => setImmediate(r));
 
@@ -446,5 +452,51 @@ describe('waiting room: seats, teams and kicking', () => {
     expect(parseClientMsg({ t: 'sit', seat: 1.5 })).toBeNull();
     expect(parseClientMsg({ t: 'sit' })).toBeNull();
     expect(parseClientMsg({ t: 'sit', seat: 2 })).toEqual({ t: 'sit', seat: 2 });
+  });
+});
+
+describe('variable player counts (two-player Basra)', () => {
+  it('the registry gives Basra 2 or 4 chairs and teams only with four', () => {
+    const def = getGameDef('basra');
+    expect(seatsFor(def, { players: 2 })).toBe(2);
+    expect(seatsFor(def, { players: 4 })).toBe(4);
+    expect(seatsFor(def, {})).toBe(4);
+    expect(seatsFor(getGameDef('baloot'), {})).toBe(4);
+    expect(hasTeams('basra', { players: 2 })).toBe(false);
+    expect(hasTeams('basra', { players: 4 })).toBe(true);
+    expect(hasTeams('trix', { partners: false })).toBe(false);
+    expect(hasTeams('trix', { partners: true })).toBe(true);
+    expect(hasTeams('baloot', null)).toBe(true);
+    expect(hasTeams('hearts', null)).toBe(false);
+    expect(hasTeams('hand', { players: 4 })).toBe(false);
+    expect(seatsFor(getGameDef('hand'), { players: 3 })).toBe(3);
+    expect(seatsFor(getGameDef('hand'), { players: 2 })).toBe(2);
+    expect(seatsFor(getGameDef('hand'), {})).toBe(4);
+  });
+
+  it('a two-chair table: second player is the only opponent, a third is turned away, bots finish the match', async () => {
+    const scheduler = manualScheduler();
+    const session = new HostSession(basraEngine, { players: 2 }, 3, { seatCount: 2, bot: basraBot, scheduler });
+    const a = connect(session, 'Ali');
+    const b = connect(session, 'Badr');
+    const c = connect(session, 'Camel');
+    await settle();
+    expect(a.client.snapshot.seat).toBe(0);
+    expect(b.client.snapshot.seat).toBe(1);
+    expect(c.client.snapshot.seat).toBeNull();
+    expect(a.client.snapshot.seats).toHaveLength(2);
+    session.start();
+    await settle();
+    const v = a.client.snapshot.view as unknown as BasraView;
+    expect(v.players).toBe(2);
+    expect(v.handCounts).toEqual([4, 4]);
+    a.clientEnd.close();
+    b.clientEnd.close();
+    await settle();
+    let guard = 0;
+    while (!basraEngine.isOver(session.getState()) && guard++ < 20000) {
+      if (scheduler.runAll() === 0) await settle();
+    }
+    expect(basraEngine.isOver(session.getState())).toBe(true);
   });
 });

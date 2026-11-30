@@ -339,3 +339,89 @@ describe('full games', () => {
     }
   });
 });
+
+describe('two players (Jawaker; pagat: "two or four players")', () => {
+  const two = (seed = 1, c: Partial<BasraConfig> = {}) => E.init({ players: 2, ...c }, seed);
+
+  it('deals 4 each + 4 to the floor; dealer is seat 1 so seat 0 leads; 40 left = six hands per deal', () => {
+    const s = two(7);
+    expect(s.hands.map((h) => h.length)).toEqual([4, 4]);
+    expect(s.floor).toHaveLength(4);
+    expect(s.stock).toHaveLength(40);
+    expect(s.dealer).toBe(1);
+    expect(s.turn).toBe(0);
+    expect(new Set([...s.hands.flat(), ...s.floor, ...s.stock]).size).toBe(52);
+  });
+
+  it('players alternate; after both play four, four more each (no floor cards); six hands in all', () => {
+    let s = two(3);
+    let refills = 0;
+    let guard = 0;
+    while (s.phase === 'playing' && guard++ < 100) {
+      const seat = s.turn;
+      expect(E.pendingSeats(s)).toEqual([seat]);
+      const before = s.stock.length;
+      s = E.apply(s, seat, basraBot(s, seat));
+      if (s.phase === 'playing') expect(s.turn).toBe(1 - seat);
+      if (s.stock.length < before) {
+        refills++;
+        expect(before - s.stock.length).toBe(8);
+        expect(s.hands.map((h) => h.length)).toEqual([4, 4]);
+      }
+    }
+    expect(refills).toBe(5);
+    expect(guard).toBe(48);
+    expect(s.phase).toBe('roundOver');
+    const r = s.lastRound!;
+    expect(r.teams[0].cards + r.teams[1].cards).toBe(52);
+  });
+
+  it('each player keeps their own pile and scores alone; the deal alternates', () => {
+    let s = two(11);
+    while (s.phase === 'playing') s = E.apply(s, s.turn, basraBot(s, s.turn));
+    expect(s.turn).toBe(0); // the next dealer (seat 0) presses Deal
+    expect(E.legalActions(s, 0)).toEqual([{ type: 'nextRound' }]);
+    expect(E.legalActions(s, 1)).toEqual([]);
+    s = E.apply(s, 0, { type: 'nextRound' });
+    expect(s.dealer).toBe(0);
+    expect(s.turn).toBe(1);
+  });
+
+  it('a capture goes to the capturing player\'s own pile', () => {
+    const base = two(1);
+    const s: BasraState = { ...base, hands: [['9S'], ['3C']], floor: ['5H', '4C'], stock: [], turn: 0, piles: [[], []], basras: [[], []], lastCapturer: null };
+    const after = E.apply(s, 0, { type: 'play', card: '9S' });
+    expect(sorted(after.piles[0])).toEqual(sorted(['9S', '5H', '4C']));
+    expect(after.basras).toEqual([[10], []]);
+    expect(after.turn).toBe(1);
+  });
+
+  it('view says two players and shows one opponent hand count', () => {
+    const v = E.view(two(2), 0);
+    expect(v.players).toBe(2);
+    expect(v.handCounts).toEqual([4, 4]);
+    expect(E.view(fresh(2), 0).players).toBe(4);
+  });
+
+  it('a bad player count falls back to four', () => {
+    expect(E.init({ players: 3 as 2 }, 1).hands).toHaveLength(4);
+  });
+
+  it('bots finish whole two-player matches with all 52 cards accounted for each deal', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      let s = two(seed, { targetScore: seed % 2 ? 101 : 121 });
+      let guard = 0;
+      while (!E.isOver(s) && guard++ < 5000) {
+        const seat = E.pendingSeats(s)[0];
+        const before = s.phase;
+        s = E.apply(s, seat, basraBot(s, seat));
+        if (before === 'playing' && s.phase !== 'playing') {
+          const r = s.lastRound!;
+          expect(r.teams[0].cards + r.teams[1].cards).toBe(52);
+        }
+      }
+      expect(E.isOver(s)).toBe(true);
+      expect(s.winnerTeam).toBe(s.scores[0] > s.scores[1] ? 0 : 1);
+    }
+  });
+});

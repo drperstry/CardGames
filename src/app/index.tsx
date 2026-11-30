@@ -17,10 +17,10 @@ const GAMES = [
   { id: 'tarneeb', en: 'Tarneeb', ar: 'طرنيب', players: '4', emblem: '♣', ready: true },
   { id: 'trix', en: 'Trix', ar: 'تركس', players: '4', emblem: 'K♥', ready: true },
   { id: 'fourhundred', en: '400', ar: 'أربعمية', players: '4', emblem: '♥', ready: true },
-  { id: 'basra', en: 'Basra', ar: 'باصرة', players: '4', emblem: '7♦', ready: true },
+  { id: 'basra', en: 'Basra', ar: 'باصرة', players: '2/4', emblem: '7♦', ready: true },
   { id: 'spades', en: 'Spades', ar: 'سبيدز', players: '4', emblem: '♠', ready: true },
   { id: 'hearts', en: 'Hearts', ar: 'هارتس', players: '4', emblem: 'Q♠', ready: true },
-  { id: 'hand', en: 'Hand', ar: 'هاند', players: '4', emblem: '♦', ready: true },
+  { id: 'hand', en: 'Hand', ar: 'هاند', players: '2–4', emblem: '♦', ready: true },
   { id: 'estimation', en: 'Estimation', ar: 'استميشن', players: '4', emblem: '7', ready: false },
   { id: 'kout', en: 'Kout', ar: 'كوت', players: '4/6', emblem: '🃏', ready: false },
 ] as const;

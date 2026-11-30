@@ -13,7 +13,10 @@ holds the meld logic, `engine.ts` the turn flow and scoring, `bot.ts` the bot). 
 - catsatcards.com "Hand" (background only): https://catsatcards.com/Games/Hand.htm
 
 ## Players, cards, direction
-- Four players, each playing alone. Partnerships are a pagat variant and are not implemented yet.
+- Two, three or four players, each playing alone (house rule "Players", default 4). pagat: "Hand can be played
+  by 2, 3 or 4 players playing as individuals, or by 4 players in fixed partnerships"; pagat gives no rule changes
+  for the smaller tables, so the deal (14 each, 15 to the dealer's right), the exhausted-stock rule ("equal to the
+  number of players") and the scoring are the same. Partnerships are not implemented yet.
 - 106 cards: two 52-card packs and two jokers. Each physical card has its own id (`AS0` / `AS1`, `JK0` / `JK1`).
 - Dealing and play go anticlockwise. In the app's seat numbering the next player is `seat + 1`.
 
@@ -104,4 +107,4 @@ holds the meld logic, `engine.ts` the turn flow and scoring, `bot.ts` the bot). 
 3. **Rising opening**: Jawaker's wording ("each new laydown must total more than the previous laydown")
    could also apply to every lay-down after opening, not just to openings. The app applies it to openings,
    which is the version pagat lists.
-4. Partnerships (pagat) and 2-, 3- or 5-player tables need variable seat counts in the registry/lobby.
+4. Partnerships (pagat) are not implemented yet (2–4 individual players are, since 2026-11-30). pagat does not mention five players.

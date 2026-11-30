@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, type Card } from '../../engine/cards';
-import { basraEngine, basraFor, captureFor, cardPoints, isSweeper, numeralValue, type BasraAction, type BasraConfig, type BasraState } from './engine';
+import { basraEngine, basraFor, captureFor, cardPoints, isSweeper, numeralValue, playerCount, type BasraAction, type BasraConfig, type BasraState } from './engine';
 
 /** Value of capturing these cards: their points plus a little for each card towards the 27-card majority. */
 const haulValue = (cards: readonly Card[]) => cards.reduce((a, c) => a + cardPoints(c) + 0.35, 0);
@@ -33,7 +33,7 @@ function scorePlay(s: BasraState, seat: number, card: Card, unseen: Card[]): num
   const cfg = s.config;
   const take = captureFor(card, s.floor, cfg);
   const basra = basraFor(card, s.floor, cfg);
-  const nextSeat = (seat + 1) % 4;
+  const nextSeat = (seat + 1) % playerCount(cfg);
   const nextHand = s.hands[nextSeat].length;
   if (take.length) {
     const rest = s.floor.filter((c) => !take.includes(c));

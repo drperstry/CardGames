@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { getGameDef } from '../games/registry';
+import { getGameDef, seatsFor } from '../games/registry';
 import { randomSeed } from '../engine/rng';
 import { BOT_SPEED_FACTOR, DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
 import { HostSession } from './hostSession';
@@ -39,7 +39,7 @@ function newHostSession(gameId: string) {
   const st = getSettings();
   const config = def.config();
   return new HostSession(def.engine, config, randomSeed(), {
-    seatCount: def.seatCount,
+    seatCount: seatsFor(def, config),
     bot: def.bot,
     botDelayMs: def.botDelayMs,
     botInterrupt: def.botInterrupt,

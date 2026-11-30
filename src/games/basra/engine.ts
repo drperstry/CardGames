@@ -3,12 +3,15 @@ import { createRng, shuffle } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
- * Basra (باصرة / بصرة) — Egyptian/Levantine fishing game, played here by four in partnerships.
+ * Basra (باصرة / بصرة) — Egyptian/Levantine fishing game, for four in partnerships or two head to head.
  * Rules: docs/rules/basra.md (pagat "Basra" main rules, Jawaker "Basra Rules"; variants as house rules).
- * Seats 0–3 in play order (anticlockwise); partners sit opposite and share one capture pile; team = seat % 2.
+ * Seats 0…players−1 in play order (anticlockwise). With four, partners sit opposite and share one capture
+ * pile; with two, each player is a side. Either way side = seat % 2.
  */
 
 export interface BasraConfig {
+  /** 4 = two partnerships (pagat main rules); 2 = head to head (Jawaker, pagat). Same deal size and scoring. */
+  players: 2 | 4;
   /** 101 (pagat, Yemen) or 121 (Jawaker, Egypt). */
   targetScore: number;
   /** The 7♦ ("komi") sweeps the floor like a jack and can make a basra on a floor of 10 or less (pagat, Jawaker). Off = an ordinary 7 (Lebanon). */
@@ -19,6 +22,7 @@ export interface BasraConfig {
 }
 
 export const DEFAULT_BASRA_CONFIG: BasraConfig = {
+  players: 4,
   targetScore: 101,
   sevenDiamonds: true,
   jackDoubleBasra: false,
@@ -90,7 +94,8 @@ export interface BasraState {
 }
 
 export const team = (seat: number) => seat % 2;
-const next = (seat: number) => (seat + 1) % 4;
+export const playerCount = (cfg: Pick<BasraConfig, 'players'>) => (cfg.players === 2 ? 2 : 4);
+const nextSeat = (cfg: Pick<BasraConfig, 'players'>, seat: number) => (seat + 1) % playerCount(cfg);
 
 // ───────────────────────── Card values ─────────────────────────
 
@@ -181,12 +186,12 @@ export function basraFor(card: Card, floor: readonly Card[], cfg: Pick<BasraConf
 
 // ───────────────────────── Setup ─────────────────────────
 
-function dealHands(stock: Card[], dealer: number): { hands: Card[][]; stock: Card[] } {
-  const hands: Card[][] = [[], [], [], []];
+function dealHands(stock: Card[], dealer: number, players: number): { hands: Card[][]; stock: Card[] } {
+  const hands: Card[][] = Array.from({ length: players }, () => []);
   let k = 0;
-  // Four cards to each player, anticlockwise from the dealer's right (pagat).
-  for (let p = 0; p < 4; p++) {
-    const seat = (dealer + 1 + p) % 4;
+  // Four cards to each player, anticlockwise from the dealer's right (pagat; Jawaker deals four each with two).
+  for (let p = 0; p < players; p++) {
+    const seat = (dealer + 1 + p) % players;
     hands[seat] = stock.slice(k, k + HAND_SIZE);
     k += HAND_SIZE;
   }
@@ -199,7 +204,7 @@ export const badFloorCard = (c: Card, cfg: Pick<BasraConfig, 'sevenDiamonds'>) =
 function deal(prev: BasraState, dealer: number): BasraState {
   const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1)) >>> 0);
   let stock = shuffle(buildDeck(), rng);
-  const dealt = dealHands(stock, dealer);
+  const dealt = dealHands(stock, dealer, playerCount(prev.config));
   stock = dealt.stock;
   const floor: Card[] = [];
   let guard = 0;
@@ -219,7 +224,7 @@ function deal(prev: BasraState, dealer: number): BasraState {
     stock,
     hands: dealt.hands,
     floor,
-    turn: next(dealer),
+    turn: nextSeat(prev.config, dealer),
     piles: [[], []],
     basras: [[], []],
     lastCapturer: null,
@@ -230,7 +235,8 @@ function deal(prev: BasraState, dealer: number): BasraState {
 
 function init(config: Partial<BasraConfig>, seed: number): BasraState {
   const cfg = { ...DEFAULT_BASRA_CONFIG, ...config };
-  const dealer = cfg.firstDealer ?? 3;
+  cfg.players = playerCount(cfg);
+  const dealer = (cfg.firstDealer ?? cfg.players - 1) % cfg.players;
   const blank: BasraState = {
     config: cfg,
     seed: seed >>> 0,
@@ -238,9 +244,9 @@ function init(config: Partial<BasraConfig>, seed: number): BasraState {
     dealer,
     phase: 'playing',
     stock: [],
-    hands: [[], [], [], []],
+    hands: Array.from({ length: cfg.players }, () => []),
     floor: [],
-    turn: next(dealer),
+    turn: nextSeat(cfg, dealer),
     piles: [[], []],
     basras: [[], []],
     lastCapturer: null,
@@ -314,11 +320,11 @@ function applyPlay(s: BasraState, seat: number, card: Card): BasraState {
   } else {
     floor = [...s.floor, card];
   }
-  let st: BasraState = { ...s, hands, floor, piles, basras, captures, lastCapturer, lastPlay: { seat, card, captured, basra }, turn: next(seat) };
+  let st: BasraState = { ...s, hands, floor, piles, basras, captures, lastCapturer, lastPlay: { seat, card, captured, basra }, turn: nextSeat(s.config, seat) };
   if (hands.every((h) => h.length === 0)) {
     if (st.stock.length) {
       // Everyone has played four: four more each, none to the floor; the same rotation continues.
-      const dealt = dealHands(st.stock, st.dealer);
+      const dealt = dealHands(st.stock, st.dealer, playerCount(st.config));
       st = { ...st, hands: dealt.hands, stock: dealt.stock };
     } else st = finishRound(st);
   }
@@ -350,7 +356,7 @@ function finishRound(s: BasraState): BasraState {
     lastRound: summary,
     winnerTeam,
     phase: winnerTeam === null ? 'roundOver' : 'gameOver',
-    turn: next(s.dealer), // next dealer presses "Deal"
+    turn: nextSeat(s.config, s.dealer), // next dealer presses "Deal"
   };
 }
 
@@ -362,7 +368,7 @@ function apply(s: BasraState, seat: number, a: BasraAction): BasraState {
     case 'play':
       return applyPlay(s, seat, a.card);
     case 'nextRound':
-      return deal({ ...s, round: s.round + 1 }, next(s.dealer)); // the deal passes to the right
+      return deal({ ...s, round: s.round + 1 }, nextSeat(s.config, s.dealer)); // the deal passes to the right
   }
 }
 
@@ -376,6 +382,8 @@ export interface CapturePreview {
 export interface BasraView {
   game: 'basra';
   seat: number;
+  /** 2 = head to head (each side is one player), 4 = partnerships. */
+  players: number;
   phase: BasraPhase;
   round: number;
   dealer: number;
@@ -409,6 +417,7 @@ function view(s: BasraState, seat: number): BasraView {
   return {
     game: 'basra',
     seat,
+    players: playerCount(s.config),
     phase: s.phase,
     round: s.round,
     dealer: s.dealer,
@@ -435,7 +444,7 @@ function view(s: BasraState, seat: number): BasraView {
 
 export const basraEngine: GameEngine<BasraState, BasraAction, BasraView, Partial<BasraConfig>> = {
   id: 'basra',
-  minPlayers: 4,
+  minPlayers: 2,
   maxPlayers: 4,
   init,
   pendingSeats: (s) => (s.phase === 'gameOver' ? [] : [s.turn]),

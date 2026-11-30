@@ -23,13 +23,13 @@ export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 're
 
 export type FourHundredHouseRules = Pick<FourHundredConfig, 'targetScore' | 'highBids' | 'reduceFiveSix' | 'risingMinBid' | 'risingTotal'>;
 
-export type BasraHouseRules = Pick<BasraConfig, 'targetScore' | 'sevenDiamonds' | 'jackDoubleBasra'>;
+export type BasraHouseRules = Pick<BasraConfig, 'players' | 'targetScore' | 'sevenDiamonds' | 'jackDoubleBasra'>;
 
 export type SpadesHouseRules = Pick<SpadesConfig, 'targetScore' | 'allowNil' | 'bagPenalty' | 'blindNil'>;
 
 export type HeartsHouseRules = Pick<HeartsConfig, 'targetScore' | 'noPointsFirstTrick' | 'queenBreaksHearts' | 'moon'>;
 
-export type HandHouseRules = Pick<HandConfig, 'rounds' | 'openMin' | 'wilds' | 'escalate' | 'aceLowOne' | 'dealerRule'>;
+export type HandHouseRules = Pick<HandConfig, 'players' | 'rounds' | 'openMin' | 'wilds' | 'escalate' | 'aceLowOne' | 'dealerRule'>;
 
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 export const BOT_SPEED_FACTOR: Record<BotSpeed, number> = { fast: 0.5, normal: 1, slow: 1.7 };
@@ -72,10 +72,10 @@ const DEFAULTS: Settings = {
   },
   trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4, complex: false, fourTwosThrowIn: false, forcedDiscard: false },
   fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
-  basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
+  basra: { players: 4, targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },
   spades: { targetScore: 500, allowNil: true, bagPenalty: true, blindNil: false },
   hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
-  hand: { rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
+  hand: { players: 4, rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
 };
 
 const KEY = 'majlis.settings.v1';

@@ -4,6 +4,7 @@ import { Text } from '../ui/Text';
 import { getLang, useLang } from '../i18n';
 import { kickSeat, leaveTable, sitAt, startHostedGame, swapSeats, useTable } from '../net/tableStore';
 import { TABLE_VIEWS } from '../ui/tables';
+import { hasTeams } from '../games/registry';
 import { Avatar, Backdrop, GameButton } from '../ui/kit';
 import type { ReactNode } from 'react';
 import { TurnClockContext } from '../ui/table/shared';
@@ -49,7 +50,7 @@ export default function TableScreen() {
     const me = snap.seat ?? 0;
     // Trix is every player for themselves unless the partners variant is on.
     const gameId = snap.gameId ?? table.gameId;
-    const teams = gameId !== 'trix' || (snap.rules as { partners?: boolean } | null)?.partners === true;
+    const teams = hasTeams(gameId, snap.rules);
     return (
       <Center>
         {table.roomCode ? (

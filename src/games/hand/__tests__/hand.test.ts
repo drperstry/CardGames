@@ -346,3 +346,75 @@ describe('Hand — bot', () => {
     expect(JSON.stringify(v)).not.toContain(s.hands[0].filter((c) => !s.hands[1].includes(c))[0]);
   });
 });
+
+describe('Hand — 2 and 3 players (pagat: "2, 3 or 4 players playing as individuals")', () => {
+  const table = (players: number, seed = 1, cfg: Partial<HandConfig> = {}) => E.init({ players, ...cfg }, seed);
+
+  test.each([2, 3])('%i players: 14 each, 15 to the dealer’s right; dealer is the last seat', (n) => {
+    const s = table(n, 4);
+    expect(s.hands).toHaveLength(n);
+    expect(s.dealer).toBe(n - 1);
+    expect(s.turn).toBe(0);
+    expect(s.hands.map((h) => h.length)).toEqual([15, ...Array(n - 1).fill(14)]);
+    expect(s.stock).toHaveLength(106 - (14 * n + 1) - 1);
+    expect(s.scores).toEqual(Array(n).fill(0));
+    expect(s.opened).toEqual(Array(n).fill(false));
+    expect(E.view(s, 0).handCounts).toHaveLength(n);
+  });
+
+  test('turns go round the smaller table', () => {
+    let s = table(3, 2);
+    s = E.apply(s, 0, { type: 'discard', card: s.hands[0][0] });
+    expect(s.turn).toBe(1);
+    s = E.apply(s, 1, { type: 'draw' });
+    s = E.apply(s, 1, { type: 'discard', card: s.hands[1][0] });
+    expect(s.turn).toBe(2);
+    s = E.apply(s, 2, { type: 'draw' });
+    s = E.apply(s, 2, { type: 'discard', card: s.hands[2][0] });
+    expect(s.turn).toBe(0);
+  });
+
+  test('the round ends without a score when the stock is down to the number of players (2)', () => {
+    let s = table(2, 5);
+    s = E.apply(s, 0, { type: 'discard', card: s.hands[0][0] });
+    s = { ...s, stock: s.stock.slice(0, 3) };
+    s = E.apply(s, 1, { type: 'draw' }); // 2 left = number of players
+    s = E.apply(s, 1, { type: 'discard', card: s.hands[1].find((c) => !c.startsWith('JK'))! });
+    expect(s.lastEvent).toEqual({ type: 'noScore' });
+    expect(s.lastRound!.points).toEqual([0, 0]);
+  });
+
+  test('next dealer with fewer players: worst score deals, ties go anticlockwise from the dealer', () => {
+    expect(nextDealer([10, 40], 0, 'loser')).toBe(1);
+    expect(nextDealer([40, 40, 5], 2, 'loser')).toBe(0);
+    expect(nextDealer([5, 5, 5], 1, 'loser')).toBe(1);
+    expect(nextDealer([0, 0, 0], 2, 'rotate')).toBe(0);
+    expect(nextDealer([0, 0], 1, 'rotate')).toBe(0);
+  });
+
+  test('a bad player count falls back to four', () => {
+    expect(table(5).hands).toHaveLength(4);
+    expect(table(1).hands).toHaveLength(4);
+  });
+
+  test.each([2, 3])('%i-player bot games run to the end with the cards conserved', (n) => {
+    for (const seed of [1, 2]) {
+      let s = table(n, seed, { rounds: 2 });
+      let guard = 0;
+      while (!E.isOver(s) && guard++ < 6000) {
+        const seat = E.pendingSeats(s)[0];
+        expect(seat).toBeLessThan(n);
+        s = E.apply(s, seat, handBot(s, seat));
+        if (s.phase === 'playing') {
+          const total = s.hands.flat().length + s.stock.length + s.discard.length + s.melds.flatMap((m) => m.cards).length + (s.indicator ? 1 : 0);
+          expect(total).toBe(106);
+        }
+      }
+      expect(E.isOver(s)).toBe(true);
+      for (const r of s.history) {
+        expect(r.points).toHaveLength(n);
+        expect(r.points.filter((p) => p < 0)).toHaveLength(1);
+      }
+    }
+  });
+});

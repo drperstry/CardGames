@@ -54,6 +54,7 @@ export function HandTable({ view, seats, onAction, onLeave }: HandTableProps) {
   useLang();
   const insets = useSafeAreaInsets();
   const me = view.seat;
+  const n = view.handCounts.length;
   const ctx: WildCtx = { wildSuit: view.wildSuit };
   const myTurn = view.turn === me && view.phase === 'playing';
   const opened = view.opened[me];
@@ -193,8 +194,8 @@ export function HandTable({ view, seats, onAction, onLeave }: HandTableProps) {
       </View>
 
       <View style={styles.opponents}>
-        {[3, 2, 1].map((off) => {
-          const seat = (me + off) % 4;
+        {Array.from({ length: n - 1 }, (_x, i) => n - 1 - i).map((off) => {
+          const seat = (me + off) % n;
           return <Opponent key={seat} seat={seat} info={seats[seat]} view={view} />;
         })}
       </View>
@@ -476,7 +477,8 @@ function Summary({
   const canDeal = view.legal.some((a) => a.type === 'nextRound');
   const me = view.seat;
   const ctx: WildCtx = { wildSuit: view.wildSuit };
-  const order = [0, 1, 2, 3].map((k) => (me + k) % 4);
+  const n = view.handCounts.length;
+  const order = Array.from({ length: n }, (_x, k) => (me + k) % n);
   const title =
     view.phase === 'gameOver' && view.winner !== null
       ? `${seats[view.winner]?.name ?? ''} ${t('winner')}`

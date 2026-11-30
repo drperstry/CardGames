@@ -20,7 +20,12 @@ import { trixEngine } from './trix/engine';
 /** Everything the host needs to run a game. UI lives separately in src/ui/tables.tsx. */
 export interface GameDef {
   id: string;
+  /** Chairs at the table (the most the game takes). */
   seatCount: number;
+  /** Chairs for a given table config, when the game supports other player counts. */
+  seatsFor?: (config: any) => number;
+  /** Whether the players form partnerships (team = seat % 2) for this config; default true. */
+  teamsFor?: (config: any) => boolean;
   engine: GameEngine<any, any, any, any>;
   bot: (state: any, seat: number) => any;
   botDelayMs?: (state: any, seat: number) => number;
@@ -57,6 +62,7 @@ export const GAME_DEFS: Record<string, GameDef> = {
     engine: trixEngine,
     bot: trixBot,
     botDelayMs: trixBotDelay,
+    teamsFor: (c: { partners?: boolean }) => c.partners === true,
     config: () => ({ ...getSettings().trix }),
   },
   fourhundred: {
@@ -73,6 +79,8 @@ export const GAME_DEFS: Record<string, GameDef> = {
     engine: basraEngine,
     bot: basraBot,
     botDelayMs: basraBotDelay,
+    seatsFor: (c: { players?: number }) => (c.players === 2 ? 2 : 4),
+    teamsFor: (c: { players?: number }) => c.players !== 2,
     config: () => ({ ...getSettings().basra }),
   },
   spades: {
@@ -89,6 +97,7 @@ export const GAME_DEFS: Record<string, GameDef> = {
     engine: heartsEngine,
     bot: heartsBot,
     botDelayMs: heartsBotDelay,
+    teamsFor: () => false,
     config: () => ({ ...getSettings().hearts }),
   },
   hand: {
@@ -97,8 +106,19 @@ export const GAME_DEFS: Record<string, GameDef> = {
     engine: handEngine,
     bot: handBot,
     botDelayMs: handBotDelay,
+    seatsFor: (c: { players?: number }) => (c.players === 2 || c.players === 3 ? c.players : 4),
+    teamsFor: () => false,
     config: () => ({ ...getSettings().hand }),
   },
+};
+
+/** Chairs at a table of this game with this config. */
+export const seatsFor = (def: GameDef, config: object) => def.seatsFor?.(config) ?? def.seatCount;
+
+/** Whether seats play in partnerships (shown as Us/Them tags) with these rules. */
+export const hasTeams = (id: string, rules: object | null | undefined) => {
+  const def = GAME_DEFS[id];
+  return !def?.teamsFor || def.teamsFor(rules ?? {});
 };
 
 export function getGameDef(id: string): GameDef {

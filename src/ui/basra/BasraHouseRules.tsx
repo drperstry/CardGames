@@ -14,7 +14,19 @@ export function BasraHouseRules() {
     <>
       <Text style={styles.section}>{t('houseRules')}</Text>
       <View style={styles.note}>
-        <Text style={styles.toggleLabel}>{t('ruleTarget')}</Text>
+        <Text style={styles.toggleLabel}>{t('rulePlayers')}</Text>
+        <View style={styles.chips}>
+          <ChipRow
+            label={t('rulePlayers')}
+            options={[
+              { id: 4 as const, label: `👥 ${t('players4')}` },
+              { id: 2 as const, label: `🧑‍🤝‍🧑 ${t('players2')}` },
+            ]}
+            value={rules.players}
+            onChange={(n) => set({ players: n })}
+          />
+        </View>
+        <Text style={[styles.toggleLabel, { marginTop: 6 }]}>{t('ruleTarget')}</Text>
         <View style={styles.chips}>
           <ChipRow label={t('ruleTarget')} options={[101, 121].map((n) => ({ id: n, label: String(n) }))} value={rules.targetScore} onChange={(n) => set({ targetScore: n })} />
         </View>

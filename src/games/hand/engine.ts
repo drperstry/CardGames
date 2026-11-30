@@ -23,6 +23,8 @@ import {
  */
 
 export interface HandConfig {
+  /** 2, 3 or 4 players, each alone (pagat: "Hand can be played by 2, 3 or 4 players"); same deal and scoring. */
+  players: number;
   /** Scored rounds in a match: 7 (pagat) or 5 (Jawaker Saudi Hand). */
   rounds: number;
   /** Minimum value of a player's first meld(s): 51 (pagat, Jawaker); 61/71/91 are pagat variations. */
@@ -39,6 +41,7 @@ export interface HandConfig {
 }
 
 export const DEFAULT_HAND_CONFIG: HandConfig = {
+  players: 4,
   rounds: 7,
   openMin: 51,
   wilds: 'indicator',
@@ -47,7 +50,9 @@ export const DEFAULT_HAND_CONFIG: HandConfig = {
   dealerRule: 'loser',
 };
 
+/** Most players at a Hand table. */
 export const PLAYERS = 4;
+export const playerCount = (cfg: Pick<HandConfig, 'players'>) => (cfg.players === 2 || cfg.players === 3 ? cfg.players : PLAYERS);
 export const HAND_SIZE = 14;
 export const WIN_POINTS = -30;
 export const FULL_HAND_WIN = -60;
@@ -134,7 +139,8 @@ export interface HandState {
   winner: number | null;
 }
 
-const next = (seat: number) => (seat + 1) % PLAYERS;
+const nextOf = (n: number, seat: number) => (seat + 1) % n;
+const zeros = <T>(n: number, v: T): T[] => Array.from({ length: n }, () => v);
 export const ctxOf = (s: Pick<HandState, 'wildSuit'>): WildCtx => ({ wildSuit: s.wildSuit });
 
 // ───────────────────────── Deck & deal ─────────────────────────
@@ -149,14 +155,15 @@ export function buildHandDeck(): HCard[] {
 function deal(prev: HandState, dealer: number): HandState {
   const rng = createRng((prev.seed ^ Math.imul(prev.dealNo + 1, 0x9e3779b1)) >>> 0);
   let stock = shuffle(buildHandDeck(), rng);
-  const hands: HCard[][] = [[], [], [], []];
-  const starter = next(dealer);
+  const n = playerCount(prev.config);
+  const hands: HCard[][] = zeros(n, null).map(() => []);
+  const starter = nextOf(n, dealer);
   let k = 0;
-  for (let p = 0; p < PLAYERS; p++) {
-    const seat = (starter + p) % PLAYERS;
-    const n = seat === starter ? HAND_SIZE + 1 : HAND_SIZE;
-    hands[seat] = stock.slice(k, k + n);
-    k += n;
+  for (let p = 0; p < n; p++) {
+    const seat = (starter + p) % n;
+    const size = seat === starter ? HAND_SIZE + 1 : HAND_SIZE;
+    hands[seat] = stock.slice(k, k + size);
+    k += size;
   }
   stock = stock.slice(k);
   let indicator: HCard | null = null;
@@ -186,8 +193,8 @@ function deal(prev: HandState, dealer: number): HandState {
     wildSuit,
     melds: [],
     nextMeldId: 1,
-    opened: [false, false, false, false],
-    turnsTaken: [0, 0, 0, 0],
+    opened: zeros(n, false),
+    turnsTaken: zeros(n, 0),
     lastOpening: 0,
     turnInfo: { tookDiscard: false, touchedTable: false, hadMelds: false },
     lastEvent: null,
@@ -197,7 +204,8 @@ function deal(prev: HandState, dealer: number): HandState {
 
 function init(config: Partial<HandConfig>, seed: number): HandState {
   const cfg = { ...DEFAULT_HAND_CONFIG, ...config };
-  const dealer = cfg.firstDealer ?? 3;
+  const n = (cfg.players = playerCount(cfg));
+  const dealer = (cfg.firstDealer ?? n - 1) % n;
   const blank: HandState = {
     config: cfg,
     seed: seed >>> 0,
@@ -207,19 +215,19 @@ function init(config: Partial<HandConfig>, seed: number): HandState {
     dealer,
     phase: 'playing',
     step: 'start',
-    turn: next(dealer),
-    hands: [[], [], [], []],
+    turn: nextOf(n, dealer),
+    hands: zeros(n, null).map(() => []),
     stock: [],
     discard: [],
     indicator: null,
     wildSuit: null,
     melds: [],
     nextMeldId: 1,
-    opened: [false, false, false, false],
-    turnsTaken: [0, 0, 0, 0],
+    opened: zeros(n, false),
+    turnsTaken: zeros(n, 0),
     lastOpening: 0,
     turnInfo: { tookDiscard: false, touchedTable: false, hadMelds: false },
-    scores: [0, 0, 0, 0],
+    scores: zeros(n, 0),
     history: [],
     lastRound: null,
     lastEvent: null,
@@ -409,8 +417,8 @@ function apply(s: HandState, seat: number, a: HandAction): HandState {
       };
       if (!left.length) return finishRound(st, seat);
       // The round ends without a score when only as many cards as players are left in the stock (pagat).
-      if (st.stock.length <= PLAYERS) return finishRound(st, null);
-      const nx = next(seat);
+      if (st.stock.length <= st.hands.length) return finishRound(st, null);
+      const nx = nextOf(st.hands.length, seat);
       return { ...st, turn: nx, step: 'draw', turnInfo: { tookDiscard: false, touchedTable: false, hadMelds: st.opened[nx] } };
     }
     default:
@@ -445,11 +453,12 @@ function uniqueLowest(scores: readonly number[]): number | null {
 
 /** Next dealer (pagat): worst score of the round; on a tie the dealer keeps the deal if tied, else the first tied player anticlockwise. */
 export function nextDealer(points: readonly number[], dealer: number, rule: HandConfig['dealerRule']): number {
-  if (rule === 'rotate') return next(dealer);
+  const n = points.length;
+  if (rule === 'rotate') return nextOf(n, dealer);
   const max = Math.max(...points);
   if (points[dealer] === max) return dealer;
-  for (let k = 1; k < PLAYERS; k++) {
-    const p = (dealer + k) % PLAYERS;
+  for (let k = 1; k < n; k++) {
+    const p = (dealer + k) % n;
     if (points[p] === max) return p;
   }
   return dealer;
@@ -465,7 +474,7 @@ function finishRound(s: HandState, winner: number | null): HandState {
       deal: s.dealNo,
       winner: null,
       fullHand: false,
-      points: [0, 0, 0, 0],
+      points: zeros(s.hands.length, 0),
       leftover: s.hands.map((h) => h.slice()),
       opened: s.opened.slice(),
       scoresAfter: s.scores.slice(),
@@ -583,7 +592,7 @@ function view(s: HandState, seat: number): HandView {
 
 export const handEngine: GameEngine<HandState, HandAction, HandView, Partial<HandConfig>> = {
   id: 'hand',
-  minPlayers: 4,
+  minPlayers: 2,
   maxPlayers: 4,
   init,
   pendingSeats: (s) => (s.phase === 'gameOver' ? [] : [s.turn]),
