@@ -13,7 +13,10 @@ export const DEFAULT_RELAY_URL = process.env.EXPO_PUBLIC_RELAY_URL || 'ws://loca
 
 export type BalootHouseRules = Pick<BalootConfig, 'allowCheating' | 'allowDoubling' | 'firstLead' | 'targetScore'>;
 
-export type TarneebHouseRules = Pick<TarneebConfig, 'targetScore' | 'dealerMustBid' | 'doubleOnFailedThirteen'>;
+export type TarneebHouseRules = Pick<
+  TarneebConfig,
+  'targetScore' | 'dealerMustBid' | 'doubleOnFailedThirteen' | 'variant' | 'auction' | 'noTrump' | 'redouble' | 'throwIns'
+>;
 
 export type TrixHouseRules = Pick<TrixConfig, 'partners' | 'allowDoubling' | 'restrictHeartLead' | 'kingdoms' | 'complex' | 'fourTwosThrowIn' | 'forcedDiscard'>;
 
@@ -53,7 +56,16 @@ const DEFAULTS: Settings = {
   botSpeed: 'normal',
   sound: true,
   baloot: { allowCheating: true, allowDoubling: true, firstLead: 'dealerRight', targetScore: 152 },
-  tarneeb: { targetScore: 31, dealerMustBid: false, doubleOnFailedThirteen: false },
+  tarneeb: {
+    targetScore: 31,
+    dealerMustBid: false,
+    doubleOnFailedThirteen: false,
+    variant: 'classic',
+    auction: 'open',
+    noTrump: false,
+    redouble: false,
+    throwIns: false,
+  },
   trix: { partners: false, allowDoubling: true, restrictHeartLead: true, kingdoms: 4, complex: false, fourTwosThrowIn: false, forcedDiscard: false },
   fourhundred: { targetScore: 41, highBids: 'jawaker', reduceFiveSix: true, risingMinBid: true, risingTotal: false },
   basra: { targetScore: 101, sevenDiamonds: true, jackDoubleBasra: false },

@@ -1,6 +1,19 @@
 import { rankOf, RANKS, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
 import { goodLeadForPartnerRuff, isBoss as memBoss, opponentsMayHaveTrumps, secureAgainstLater, trickMemory } from '../../engine/tracker';
-import { beats, legalCards, MAX_BID, MIN_BID, tarneebEngine, team, winningIndex, type TarneebAction, type TarneebState } from './engine';
+import {
+  beats,
+  hasLongSuit,
+  legalCards,
+  MAX_BID,
+  tarneebEngine,
+  team,
+  throwInReason,
+  trumpSuit,
+  winningIndex,
+  type Denom,
+  type TarneebAction,
+  type TarneebState,
+} from './engine';
 
 const strength = (c: Card) => RANKS.indexOf(rankOf(c));
 
@@ -28,13 +41,104 @@ export function bestTrump(hand: readonly Card[]): { suit: Suit; tricks: number }
   return best;
 }
 
+/**
+ * No-trump estimate: sure winners plus long-suit length that runs once the suit is set up.
+ * A suit with no stopper (A, Kx, Qxx) is a big risk without trumps.
+ */
+export function estimateNoTrump(hand: readonly Card[]): number {
+  let n = 0;
+  let unstopped = 0;
+  for (const s of SUITS) {
+    const cards = hand.filter((c) => suitOf(c) === s).map(rankOf);
+    const len = cards.length;
+    const a = cards.includes('A');
+    const k = cards.includes('K') && len >= 2;
+    const q = cards.includes('Q') && len >= 3;
+    if (a) n += 1;
+    if (k) n += a ? 0.9 : 0.55;
+    if (q) n += 0.35;
+    if ((a || k) && len >= 5) n += (len - 4) * 0.8;
+    if (!a && !k && !q) unstopped++;
+  }
+  return n - unstopped * 1.5 + 2.5;
+}
+
+const allStopped = (hand: readonly Card[]) =>
+  SUITS.every((s) => {
+    const cards = hand.filter((c) => suitOf(c) === s).map(rankOf);
+    return cards.includes('A') || (cards.includes('K') && cards.length >= 2) || (cards.includes('Q') && cards.length >= 3);
+  });
+
+/** Best denomination for this hand (No trump only when `allowNT`). */
+export function bestContract(hand: readonly Card[], allowNT: boolean): { suit: Denom; tricks: number } {
+  const best: { suit: Denom; tricks: number } = bestTrump(hand);
+  if (allowNT) {
+    // A balanced hand with every suit stopped plays well without trumps (and NT outbids the suits).
+    const nt = estimateNoTrump(hand);
+    if (allStopped(hand) && nt >= best.tricks - 1) return { suit: 'NT', tricks: nt };
+  }
+  return best;
+}
+
+/** Defensive tricks this hand expects against a contract in `trump`. */
+function defenceTricks(hand: readonly Card[], trump: Suit | null): number {
+  let n = 0;
+  for (const s of SUITS) {
+    const cards = hand.filter((c) => suitOf(c) === s).map(rankOf);
+    const len = cards.length;
+    if (s === trump) {
+      n += Math.max(0, len - 2) * 0.6 + (cards.includes('A') ? 0.6 : 0);
+      continue;
+    }
+    if (cards.includes('A')) n += trump ? 0.85 : 1;
+    if (cards.includes('K') && len >= 2) n += trump ? 0.45 : 0.6;
+  }
+  return n;
+}
+
 function chooseBid(s: TarneebState, seat: number, legal: TarneebAction[]): TarneebAction {
-  const cap = Math.min(MAX_BID, Math.floor(bestTrump(s.hands[seat]).tricks));
-  const min = s.high ? s.high.bid + 1 : MIN_BID;
+  const hand = s.hands[seat];
+  const egyptian = s.config.variant === 'egyptian';
   const pass = legal.find((a) => a.type === 'pass');
-  if (!pass) return { type: 'bid', bid: min }; // forced dealer bid
-  // Overbid a partner only with a clearly stronger hand.
+  const throwIn = legal.find((a) => a.type === 'throwIn');
+  // pagat throw-ins: a worthless hand always goes; 10+ of a suit bids 13 only when it is close.
+  if (throwIn && throwInReason(s, seat) === 'weak') return throwIn;
+  const best = bestContract(hand, egyptian);
+  if (s.config.throwIns && hasLongSuit(hand)) {
+    const thirteen = legal.find((a) => a.type === 'bid' && (!egyptian || a.suit === best.suit));
+    if (thirteen && best.tricks >= 12) return thirteen;
+    return throwIn ?? pass ?? legal[0];
+  }
+  const cap = Math.min(MAX_BID, Math.floor(best.tricks));
+  const bids = legal.filter((a): a is Extract<TarneebAction, { type: 'bid' }> => a.type === 'bid');
+
+  if (egyptian) {
+    if (!pass) return bids.find((b) => b.suit === best.suit) ?? bids[0]; // forced dealer bid
+    const mine = s.high?.seat === seat;
+    const partnerHigh = s.high !== null && !mine && team(s.high.seat) === team(seat);
+    // Redouble when our contract looks solid; double when we expect to set it.
+    const redouble = legal.find((a) => a.type === 'redouble');
+    if (redouble && s.high) {
+      const own = mine ? bestContract(hand, true).tricks : estimateTricks(hand, trumpSuit(s.high.suit!) ?? SUITS[0]) - 0.5;
+      if (own >= s.high.bid + 1.5) return redouble;
+    }
+    const dbl = legal.find((a) => a.type === 'double');
+    if (dbl && s.high && defenceTricks(hand, trumpSuit(s.high.suit!)) + 1.5 >= 14 - s.high.bid + 1) return dbl;
+    if (mine) return pass;
+    if (partnerHigh && cap < s.high!.bid + 2) return pass;
+    const bid = bids.find((b) => b.suit === best.suit && b.bid <= cap);
+    return bid ?? pass;
+  }
+
+  const min = bids.length ? bids[0].bid : MAX_BID + 1;
+  if (!pass) return bids[0]; // forced dealer bid
   const partnerHigh = s.high !== null && team(s.high.seat) === team(seat);
+  if (s.config.auction === 'oneBid') {
+    // One chance to speak: bid what the hand is worth (the dealer only needs to equal).
+    if (partnerHigh && cap < s.high!.bid + 2) return pass;
+    return min <= cap ? { type: 'bid', bid: s.turn === s.dealer ? min : cap } : pass;
+  }
+  // Overbid a partner only with a clearly stronger hand.
   if (partnerHigh && cap < s.high!.bid + 2) return pass;
   return min <= cap ? { type: 'bid', bid: min } : pass;
 }
@@ -44,7 +148,7 @@ export type BotLevel = 'easy' | 'normal';
 function choosePlay(s: TarneebState, seat: number): Card {
   const hand = s.hands[seat];
   const cards = legalCards(hand, s.trick);
-  const trump = s.trump;
+  const trump = trumpSuit(s.trump);
   const played = new Set(s.tricks.flatMap((t) => t.plays.map((p) => p.card)));
   const low = (xs: Card[]) => xs.slice().sort((a, b) => (suitOf(a) === trump ? 100 : 0) + strength(a) - ((suitOf(b) === trump ? 100 : 0) + strength(b)))[0];
   /** Highest unplayed card of its suit (counting our own hand). */
@@ -87,7 +191,7 @@ function choosePlaySmart(s: TarneebState, seat: number): Card {
   const hand = s.hands[seat];
   const cards = legalCards(hand, s.trick);
   if (cards.length === 1) return cards[0];
-  const trump = s.trump;
+  const trump = trumpSuit(s.trump);
   const m = trickMemory(hand, s.tricks.map((t) => t.plays), s.trick, seat, trump);
   const cheap = (xs: Card[]) => xs.slice().sort((a, b) => tcost(a, trump) - tcost(b, trump))[0];
   const dear = (xs: Card[]) => xs.slice().sort((a, b) => tcost(b, trump) - tcost(a, trump))[0];
@@ -150,7 +254,7 @@ export function tarneebBot(s: TarneebState, seat: number, level: BotLevel = 'nor
     case 'bidding':
       return chooseBid(s, seat, legal);
     case 'trump':
-      return { type: 'trump', suit: bestTrump(s.hands[seat]).suit };
+      return { type: 'trump', suit: bestContract(s.hands[seat], s.config.noTrump).suit };
     case 'playing':
       return { type: 'play', card: level === 'easy' ? choosePlay(s, seat) : choosePlaySmart(s, seat) };
     default:

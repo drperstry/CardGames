@@ -5,8 +5,8 @@ import { Text } from '../Text';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isRed, rankOf, RANKS, SUIT_SYMBOL, suitOf, type Card, type Suit } from '../../engine/cards';
-import { team, type TarneebAction, type TarneebView } from '../../games/tarneeb/engine';
-import { t, useLang } from '../../i18n';
+import { DENOMS, team, trumpSuit, type Denom, type TarneebAction, type TarneebView } from '../../games/tarneeb/engine';
+import { t, tf, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
 import { Backdrop, Confetti, GameButton } from '../kit';
 import { PlayingCard, suitName } from '../PlayingCard';
@@ -20,6 +20,11 @@ export interface TarneebTableProps {
   onAction: (a: TarneebAction) => void;
   onLeave: () => void;
 }
+
+/** Trump suit symbol, or "NT" for No trump. */
+export const denomText = (d: Denom) => (d === 'NT' ? t('noTrumpShort') : SUIT_SYMBOL[d]);
+const denomColor = (d: Denom, onDark = true) => (d === 'NT' ? colors.goldSoft : isRed(d) ? (onDark ? '#FF8A8A' : colors.red) : onDark ? colors.text : colors.black);
+const multText = (m: number) => (m > 1 ? ` ×${m}` : '');
 
 export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTableProps) {
   useLang();
@@ -41,7 +46,10 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
     if (view.phase !== 'bidding') return null;
     const b = [...view.bids].reverse().find((x) => x.seat === seat);
     if (!b) return null;
-    return b.bid === 'pass' ? t('pass') : String(b.bid);
+    if (b.bid === 'pass') return t('pass');
+    if (b.bid === 'double') return `${t('double')} ×2`;
+    if (b.bid === 'redouble') return `${t('redouble')} ×4`;
+    return b.suit ? `${b.bid}${denomText(b.suit)}` : String(b.bid);
   };
 
   return (
@@ -58,7 +66,8 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
           {view.high && view.trump ? (
             <Text style={styles.contractText}>
               {view.high.bid}{' '}
-              <Text style={{ color: isRed(view.trump) ? '#FF8A8A' : colors.text }}>{SUIT_SYMBOL[view.trump]}</Text>
+              <Text style={{ color: denomColor(view.trump) }}>{denomText(view.trump)}</Text>
+              {multText(view.doubled)}
               {' · '}
               {team(view.high.seat) === myTeam ? t('us') : t('them')}
             </Text>
@@ -91,7 +100,12 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
           {view.phase === 'bidding' || view.phase === 'trump' ? (
             <Animated.View entering={ZoomIn} style={styles.biddingBox}>
               <Text style={styles.biddingTitle}>{view.phase === 'trump' ? t('chooseTrump') : t('bidding')}</Text>
-              <Text style={styles.biddingHigh}>{view.high ? `${view.high.bid} · ${seats[view.high.seat]?.name ?? ''}` : '—'}</Text>
+              <Text style={styles.biddingHigh}>
+                {view.high ? `${view.high.bid}${view.high.suit ? ` ${denomText(view.high.suit)}` : ''}${multText(view.doubled)} · ${seats[view.high.seat]?.name ?? ''}` : '—'}
+              </Text>
+              {view.thrownIn ? (
+                <Text style={styles.notice}>{tf('thrownIn', { name: seats[view.thrownIn.seat]?.name ?? '' })}</Text>
+              ) : null}
             </Animated.View>
           ) : (
             <TrickArea plays={trick} rel={rel} cardWidth={Math.min(64, width * 0.15)} winner={view.phase === 'playing' && view.trick.length === 0 ? (view.lastTrick?.winner ?? null) : null} />
@@ -124,26 +138,114 @@ function Actions({ view, myTurn, onAction, seats }: { view: TarneebView; myTurn:
       <Animated.View entering={FadeIn} style={[styles.actions, styles.row]}>
         {view.legal.map((a) =>
           a.type === 'trump' ? (
-            <Pressable key={a.suit} onPress={() => tap(a)} style={({ pressed }) => [styles.suitBtn, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={suitName(a.suit)}>
-              <Text style={[styles.suitText, { color: isRed(a.suit) ? colors.red : colors.black }]}>{SUIT_SYMBOL[a.suit]}</Text>
+            <Pressable
+              key={a.suit}
+              onPress={() => tap(a)}
+              style={({ pressed }) => [styles.suitBtn, a.suit === 'NT' && styles.ntBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={a.suit === 'NT' ? t('noTrump') : suitName(a.suit)}
+            >
+              {a.suit === 'NT' ? (
+                <Text style={styles.ntText}>{t('noTrump')}</Text>
+              ) : (
+                <Text style={[styles.suitText, { color: isRed(a.suit) ? colors.red : colors.black }]}>{SUIT_SYMBOL[a.suit]}</Text>
+              )}
             </Pressable>
           ) : null,
         )}
       </Animated.View>
     );
   }
+  if (view.variant === 'egyptian') return <EgyptianPad view={view} onAction={tap} />;
+  const calls = view.legal.filter((a) => a.type !== 'throwIn');
   return (
-    <Animated.View entering={FadeIn} style={[styles.actions, styles.row]}>
-      {view.legal.map((a) => (
-        <GameButton
-          key={a.type === 'bid' ? a.bid : 'pass'}
-          label={a.type === 'pass' ? t('pass') : a.type === 'bid' ? String(a.bid) : ''}
-          variant={a.type === 'pass' ? 'ghost' : 'gold'}
-          size="sm"
-          style={a.type === 'bid' ? { minWidth: 46 } : undefined}
-          onPress={() => tap(a)}
-        />
-      ))}
+    <Animated.View entering={FadeIn} style={styles.actions}>
+      <ThrowInNote view={view} onAction={tap} />
+      <View style={styles.row}>
+        {calls.map((a) => (
+          <GameButton
+            key={a.type === 'bid' ? a.bid : 'pass'}
+            label={a.type === 'pass' ? t('pass') : a.type === 'bid' ? String(a.bid) : ''}
+            variant={a.type === 'pass' ? 'ghost' : 'gold'}
+            size="sm"
+            style={a.type === 'bid' ? { minWidth: 46 } : undefined}
+            onPress={() => tap(a)}
+          />
+        ))}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** pagat throw-in: explain why and offer the button (only shown when it is legal). */
+function ThrowInNote({ view, onAction }: { view: TarneebView; onAction: (a: TarneebAction) => void }) {
+  const throwIn = view.legal.find((a) => a.type === 'throwIn');
+  if (!throwIn) return null;
+  const long = view.throwInReason === 'long';
+  return (
+    <View style={styles.throwRow}>
+      <Text style={styles.throwText}>{long ? t('throwInLong') : t('throwInWeak')}</Text>
+      <GameButton label={t('throwIn')} variant="ghost" size="sm" onPress={() => onAction(throwIn)} />
+    </View>
+  );
+}
+
+/** Egyptian bid pad: pick the number of tricks, then the denomination (♣ ♦ ♥ ♠ NT); pass / double / redouble. */
+function EgyptianPad({ view, onAction }: { view: TarneebView; onAction: (a: TarneebAction) => void }) {
+  const bids = view.legal.filter((a): a is Extract<TarneebAction, { type: 'bid' }> => a.type === 'bid');
+  const numbers = [...new Set(bids.map((b) => b.bid))];
+  const [picked, setPicked] = useState<number | null>(null);
+  const n = picked !== null && numbers.includes(picked) ? picked : null;
+  const calls = view.legal.filter((a) => a.type === 'pass' || a.type === 'double' || a.type === 'redouble');
+  return (
+    <Animated.View entering={FadeIn} style={styles.actions}>
+      <ThrowInNote view={view} onAction={onAction} />
+      <View style={styles.row}>
+        {numbers.map((x) => (
+          <Pressable
+            key={x}
+            onPress={() => setPicked(x === n ? null : x)}
+            style={[styles.numChip, x === n && styles.numChipOn]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: x === n }}
+          >
+            <Text style={[styles.numText, x === n && styles.numTextOn]}>{x}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {n !== null ? (
+        <View style={[styles.row, { marginTop: 6 }]}>
+          {DENOMS.map((d) => {
+            const a = bids.find((b) => b.bid === n && b.suit === d);
+            if (!a) return null;
+            return (
+              <Pressable
+                key={d}
+                onPress={() => {
+                  setPicked(null);
+                  onAction(a);
+                }}
+                style={({ pressed }) => [styles.denomBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`${n} ${d === 'NT' ? t('noTrump') : suitName(d)}`}
+              >
+                <Text style={[styles.denomText, { color: denomColor(d, false) }, d === 'NT' && styles.denomNt]}>{denomText(d)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+      <View style={[styles.row, { marginTop: 6 }]}>
+        {calls.map((a) => (
+          <GameButton
+            key={a.type}
+            label={a.type === 'pass' ? t('pass') : a.type === 'double' ? `${t('double')} ×2` : `${t('redouble')} ×4`}
+            variant={a.type === 'pass' ? 'ghost' : 'gold'}
+            size="sm"
+            onPress={() => onAction(a)}
+          />
+        ))}
+      </View>
     </Animated.View>
   );
 }
@@ -160,7 +262,7 @@ function Hand({ view, myTurn, onAction }: { view: TarneebView; myTurn: boolean; 
   const { width } = useWindowDimensions();
   const [picked, setPicked] = useState<Card | null>(null);
   const playable = useMemo(() => new Set(view.legal.flatMap((a) => (a.type === 'play' ? [a.card] : []))), [view.legal]);
-  const hand = useMemo(() => sortHand(view.hand, view.trump), [view.hand, view.trump]);
+  const hand = useMemo(() => sortHand(view.hand, trumpSuit(view.trump)), [view.hand, view.trump]);
   const selected = picked && view.phase === 'playing' && view.hand.includes(picked) ? picked : null;
   const n = Math.max(hand.length, 1);
   const step = 0.5; // 13 cards: tighter fan than Baloot
@@ -233,7 +335,7 @@ function Summary({
           <Text style={styles.title}>
             {view.phase === 'gameOver' && view.winnerTeam !== null
               ? `${view.winnerTeam === myTeam ? t('us') : t('them')} ${t('winner')}`
-              : `${seats[r.bidder]?.name ?? ''} · ${r.bid} ${SUIT_SYMBOL[r.trump]}`}
+              : `${seats[r.bidder]?.name ?? ''} · ${r.bid} ${denomText(r.trump)}${multText(r.mult ?? 1)}`}
           </Text>
           <Text style={[styles.banner, { color: r.made ? colors.gold : colors.danger }]}>
             {r.kaboot ? t('kaboot') : r.made ? t('contractMade') : t('contractFailed')} ({bidderUs ? t('us') : t('them')})
@@ -294,6 +396,18 @@ const styles = StyleSheet.create({
   passText: { color: colors.text, fontWeight: '800', fontSize: 15 },
   suitBtn: { backgroundColor: colors.cardFace, width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', ...shadow },
   suitText: { fontSize: 30 },
+  ntBtn: { width: undefined, paddingHorizontal: 16 },
+  ntText: { color: colors.ink, fontSize: 15, fontWeight: '900' },
+  notice: { color: colors.goldSoft, fontSize: 12, marginTop: 6, textAlign: 'center' },
+  throwRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, paddingHorizontal: 8 },
+  throwText: { color: colors.goldSoft, fontSize: 12, flexShrink: 1 },
+  numChip: { minWidth: 40, paddingVertical: 7, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.gold, alignItems: 'center' },
+  numChipOn: { backgroundColor: colors.gold },
+  numText: { color: colors.gold, fontWeight: '900', fontSize: 16 },
+  numTextOn: { color: colors.ink },
+  denomBtn: { backgroundColor: colors.cardFace, minWidth: 48, height: 44, paddingHorizontal: 10, borderRadius: 22, alignItems: 'center', justifyContent: 'center', ...shadow },
+  denomText: { fontSize: 24 },
+  denomNt: { fontSize: 15, fontWeight: '900', color: colors.ink },
   pressed: { opacity: 0.75, transform: [{ scale: 0.96 }] },
   turnText: { color: colors.turnGlow, fontWeight: '800', fontSize: 15 },
   waitText: { color: colors.textDim, fontSize: 14, textAlign: 'center', marginTop: 8 },

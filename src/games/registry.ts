@@ -43,7 +43,11 @@ export const GAME_DEFS: Record<string, GameDef> = {
     engine: tarneebEngine,
     bot: tarneebBot,
     botDelayMs: tarneebBotDelay,
-    config: () => ({ ...getSettings().tarneeb }),
+    config: () => {
+      // Only send the rules that apply to the chosen variant (they are shown to everyone at the table).
+      const { auction, noTrump, redouble, ...rest } = getSettings().tarneeb;
+      return rest.variant === 'egyptian' ? { ...rest, redouble } : { ...rest, auction, noTrump };
+    },
   },
   trix: {
     id: 'trix',

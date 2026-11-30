@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Switcher } from '../kit';
+import { ChipRow } from '../MatchSettings';
 import { Text } from '../Text';
 import { useLang } from '../../i18n';
 import { updateSettings, useSettings, type TarneebHouseRules as Rules } from '../../settings';
@@ -15,7 +16,38 @@ export function TarneebHouseRules() {
     <>
       <Text style={styles.section}>{t('houseRules')}</Text>
       <View style={styles.note}>
-        <Text style={styles.toggleLabel}>{t('ruleTarget')}</Text>
+        <Text style={styles.toggleLabel}>{t('ruleVariant')}</Text>
+        <View style={styles.chipWrap}>
+          <ChipRow
+            label={t('ruleVariant')}
+            options={[
+              { id: 'classic' as const, label: t('variantClassic') },
+              { id: 'egyptian' as const, label: t('variantEgyptian') },
+            ]}
+            value={rules.variant}
+            // pagat: the Egyptian game is usually played to 41.
+            onChange={(v) => set(v === 'egyptian' && rules.variant !== 'egyptian' ? { variant: v, targetScore: 41 } : { variant: v })}
+          />
+        </View>
+        <Text style={styles.toggleHint}>{rules.variant === 'egyptian' ? t('variantEgyptianHint') : t('variantClassicHint')}</Text>
+        {rules.variant === 'classic' ? (
+          <>
+            <Text style={[styles.toggleLabel, { marginTop: 12 }]}>{t('ruleAuction')}</Text>
+            <View style={styles.chipWrap}>
+              <ChipRow
+                label={t('ruleAuction')}
+                options={[
+                  { id: 'open' as const, label: t('auctionOpen') },
+                  { id: 'oneBid' as const, label: t('auctionOneBid') },
+                ]}
+                value={rules.auction}
+                onChange={(v) => set({ auction: v })}
+              />
+            </View>
+            {rules.auction === 'oneBid' ? <Text style={styles.toggleHint}>{t('auctionOneBidHint')}</Text> : null}
+          </>
+        ) : null}
+        <Text style={[styles.toggleLabel, { marginTop: 12 }]}>{t('ruleTarget')}</Text>
         <View style={styles.targets}>
           {TARGETS.map((n) => (
             <Pressable
@@ -31,6 +63,12 @@ export function TarneebHouseRules() {
         </View>
         <Toggle label={t('ruleDealerMustBid')} hint={t('ruleDealerMustBidHint')} value={rules.dealerMustBid} onChange={(v) => set({ dealerMustBid: v })} />
         <Toggle label={t('ruleDoubleThirteen')} hint={t('ruleDoubleThirteenHint')} value={rules.doubleOnFailedThirteen} onChange={(v) => set({ doubleOnFailedThirteen: v })} />
+        {rules.variant === 'classic' ? (
+          <Toggle label={t('ruleNoTrump')} hint={t('ruleNoTrumpHint')} value={rules.noTrump} onChange={(v) => set({ noTrump: v })} />
+        ) : (
+          <Toggle label={t('ruleRedouble')} hint={t('ruleRedoubleHint')} value={rules.redouble} onChange={(v) => set({ redouble: v })} />
+        )}
+        <Toggle label={t('ruleThrowIns')} hint={t('ruleThrowInsHint')} value={rules.throwIns} onChange={(v) => set({ throwIns: v })} />
         <Text style={styles.ruleFoot}>{t('rulesApplyHost')}</Text>
       </View>
     </>
@@ -52,6 +90,7 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint: string;
 const styles = StyleSheet.create({
   section: { color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 24, marginBottom: 10 },
   note: { backgroundColor: colors.panel, borderRadius: radius.md, padding: 14 },
+  chipWrap: { marginTop: 8, marginBottom: 6 },
   targets: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 6 },
   target: { flex: 1, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center' },
   targetOn: { backgroundColor: colors.gold, borderColor: colors.gold },
