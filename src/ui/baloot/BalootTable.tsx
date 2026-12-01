@@ -687,7 +687,8 @@ const styles = StyleSheet.create({
   handWrap: { alignItems: 'center', paddingTop: 30, minHeight: 142 },
   // Cards always fan left-to-right (corner indices on the left), even in Arabic.
   hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
-  hint: { position: 'absolute', top: -4, color: colors.goldSoft, fontSize: 12, textAlign: 'center', paddingHorizontal: 16 },
+  // Above the hand (a lifted card reaches this line), on a pill so it stays readable.
+  hint: { position: 'absolute', top: -8, zIndex: 2, color: colors.goldSoft, fontSize: 12, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 1, overflow: 'hidden', textAlign: 'center' },
   hintWarn: { color: '#fff', fontWeight: '800', top: -22, backgroundColor: 'rgba(239, 90, 76, 0.92)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2, overflow: 'hidden' },
   catchFloating: { position: 'absolute', top: 10, right: 18, backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, ...shadow },
   catchInline: { marginTop: 12, alignSelf: 'center', backgroundColor: 'rgba(224, 90, 79, 0.92)', paddingHorizontal: 16, paddingVertical: 9, borderRadius: radius.pill },

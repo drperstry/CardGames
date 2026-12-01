@@ -13,7 +13,8 @@
     "test": "jest",
     "server": "node server/relay.js",
     "build:web": "expo export --platform web && node scripts/web-seo.js dist",
-    "check:store": "node scripts/store-check.js"
+    "check:store": "node scripts/store-check.js",
+    "store:assets": "node scripts/store-assets/capture.js http://localhost:8081 store-assets/.raw && node scripts/store-assets/compose.js store-assets/.raw store-assets"
   },
   "dependencies": {
     "@expo-google-fonts/cairo": "^0.4.2",

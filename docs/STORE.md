@@ -23,7 +23,7 @@ done in the repo.
 2. **Accounts:** Apple Developer Program and Google Play Console; `bunx`/`npx eas-cli@latest init` to link the EAS project.
 3. **Relay:** deploy `server/` (docs/DEPLOYMENT.md) and put its `wss://` URL in `eas.json`. Reviewers must be able to play online, or the listing should say online play needs a room code from a friend.
 4. **Website + privacy URL:** host the web build (docs/WEB.md) and enter `https://<your-domain>/privacy` as the privacy policy URL in both consoles. Add a support URL or email.
-5. **Screenshots:** `node scripts/store-screenshots.js <served web build> store-screenshots` gives 1320×2868 drafts in English and Arabic for layout review. Capture the final set on a simulator or device: App Store 6.9" iPhone, plus 13" iPad (2064×2752) because tablets are supported; Google Play phone shots and the feature graphic `assets/store/feature-graphic.png` (1024×500).
+5. **Screenshots & listing:** ready in `store-assets/` (README has the upload map): framed screenshots for iPhone 6.9", iPad 13", Play phone and tablet in English and Arabic, both feature graphics, the 512 px icon and listing text within each field's limit. Regenerate with `npm run store:assets` after UI changes, and confirm one pass on a device before the first submission.
 6. **Build & submit:** `npx eas-cli@latest build --profile production --platform all`, then `eas submit`.
 
 ## Store questionnaire answers (match the app as built)
@@ -36,7 +36,7 @@ done in the repo.
 ## Store listing copy (drafts — check lengths in each console)
 **Name (≤30):** Majlis Cards: Baloot & More · مجلس الورق: بلوت وأكثر
 **Subtitle, iOS (≤30):** Baloot, Tarneeb, Trix & more · بلوت، طرنيب، تركس والمزيد
-**Short description, Play (≤80):** Baloot, Tarneeb, Trix, 400 & more — with friends online or vs bots. Arabic & English.
+**Short description, Play (≤80):** Baloot, Tarneeb, Trix, 400 & more — online with friends or vs bots.
 **Short description, Arabic (≤80):** بلوت وطرنيب وتركس وأربعمية والمزيد — مع ربعك أونلاين أو ضد الكمبيوتر.
 **Keywords, iOS (≤100):** baloot,tarneeb,trix,400,basra,hokm,spades,hearts,hand,shayeb,cards,بلوت,طرنيب,تركس
 

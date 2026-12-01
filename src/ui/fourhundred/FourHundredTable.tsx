@@ -328,7 +328,8 @@ const styles = StyleSheet.create({
   handWrap: { alignItems: 'center', paddingTop: 26, minHeight: 130 },
   // Cards always fan left-to-right (corner indices on the left), even in Arabic.
   hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
-  hint: { position: 'absolute', top: -2, color: colors.goldSoft, fontSize: 12 },
+  // Above the hand (a lifted card reaches this line), on a pill so it stays readable.
+  hint: { position: 'absolute', top: -8, zIndex: 2, color: colors.goldSoft, fontSize: 12, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 1, overflow: 'hidden' },
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 440, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 6 },

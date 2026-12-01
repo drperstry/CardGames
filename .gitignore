@@ -12,3 +12,6 @@ coverage/
 
 # Draft store screenshots (scripts/store-screenshots.js)
 store-screenshots/
+
+# Raw captures for store-assets (scripts/store-assets/capture.js)
+store-assets/.raw/
