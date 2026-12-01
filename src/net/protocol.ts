@@ -51,6 +51,15 @@ export type HostSideConnection = Connection<HostMsg, ClientMsg>;
 export type ClientSideConnection = Connection<ClientMsg, HostMsg>;
 
 const MAX_CHAT = 200;
+const MAX_TOKEN = 64;
+
+/**
+ * Text from other players: drop control characters and bidi overrides/isolates (they can make
+ * a name or chat line render as something else, e.g. reversed or spoofing another player).
+ */
+export function cleanText(s: string, max: number): string {
+  return s.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim().slice(0, max);
+}
 
 /** Validate untrusted input from the network; returns null if malformed. */
 export function parseClientMsg(raw: unknown): ClientMsg | null {
@@ -70,24 +79,30 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return {
         t: 'hello',
         v: o.v,
-        name: o.name.trim().slice(0, 24) || 'Player',
-        token: typeof o.token === 'string' ? o.token : undefined,
-        preferredSeat: typeof o.preferredSeat === 'number' ? o.preferredSeat : undefined,
+        name: cleanText(o.name, 24) || 'Player',
+        token: typeof o.token === 'string' && o.token.length <= MAX_TOKEN ? o.token : undefined,
+        preferredSeat: Number.isInteger(o.preferredSeat) ? (o.preferredSeat as number) : undefined,
       };
     case 'action':
-      if (typeof o.seq !== 'number' || o.action === undefined) return null;
+      if (typeof o.seq !== 'number' || !Number.isFinite(o.seq) || !o.action || typeof o.action !== 'object') return null;
       return { t: 'action', action: o.action, seq: o.seq };
     case 'sit':
       if (typeof o.seat !== 'number' || !Number.isInteger(o.seat)) return null;
       return { t: 'sit', seat: o.seat };
     case 'chat':
       if (typeof o.text !== 'string') return null;
-      return { t: 'chat', text: o.text.slice(0, MAX_CHAT) };
+      {
+        const text = cleanText(o.text, MAX_CHAT);
+        return text ? { t: 'chat', text } : null;
+      }
     case 'emote':
       if (typeof o.id !== 'string') return null;
-      return { t: 'emote', id: o.id.slice(0, 32) };
+      {
+        const id = cleanText(o.id, 32);
+        return id ? { t: 'emote', id } : null;
+      }
     case 'ping':
-      return { t: 'ping', at: typeof o.at === 'number' ? o.at : 0 };
+      return { t: 'ping', at: typeof o.at === 'number' && Number.isFinite(o.at) ? o.at : 0 };
     default:
       return null;
   }

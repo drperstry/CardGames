@@ -23,7 +23,10 @@ const http = require('http');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
-const MAX_FRAME = 64 * 1024;
+/** Largest frame from a host (full table state with the match history: ~11 KB in a long Baloot match). */
+const MAX_FRAME = 256 * 1024;
+/** Players only send small messages (actions, chat); anything bigger closes their socket. */
+const MAX_CLIENT_FRAME = 8 * 1024;
 const MAX_PEERS = 12;
 const MAX_ROOMS = Number(process.env.MAX_ROOMS || 5000);
 /** Token bucket per socket: sustained msgs/sec and burst. Card games are slow; this is generous. */
@@ -33,12 +36,19 @@ const RATE_BURST = 60;
 const HOST_GRACE_MS = Number(process.env.HOST_GRACE_MS || 90000);
 /** Client frames kept per room while the host is away (older ones are dropped). */
 const MAX_BUFFERED = 200;
+/** ...and at most this many bytes of them, so a quiet room can't pin megabytes of memory. */
+const MAX_BUFFERED_BYTES = 256 * 1024;
+/** Per client address: open sockets at once, and new sockets per minute (stops room-code guessing and room floods). */
+const MAX_CONN_PER_IP = Number(process.env.MAX_CONN_PER_IP || 32);
+const CONN_PER_MIN_PER_IP = Number(process.env.CONN_PER_MIN_PER_IP || 60);
+/** Behind a proxy (Fly.io, a load balancer) the client address comes from this header; off by default (spoofable). */
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 function makeCode(rooms) {
   for (;;) {
     let c = '';
-    for (let i = 0; i < 5; i++) c += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+    for (let i = 0; i < 5; i++) c += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
     if (!rooms.has(c)) return c;
   }
 }
@@ -56,7 +66,31 @@ function rateLimiter(perSec, burst) {
   };
 }
 
-function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = {}) {
+/** Constant-time comparison of two strings of any content (never throws on length/encoding mismatch). */
+function sameSecret(a, b) {
+  const x = Buffer.from(String(a), 'utf8');
+  const y = Buffer.from(String(b), 'utf8');
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+function clientAddress(req, trustProxy) {
+  if (trustProxy) {
+    const fwd = req.headers['fly-client-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+    if (fwd) return String(fwd);
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function createRelayServer({
+  port = 8787,
+  host,
+  hostGraceMs = HOST_GRACE_MS,
+  maxConnPerIp = MAX_CONN_PER_IP,
+  connPerMinPerIp = CONN_PER_MIN_PER_IP,
+  trustProxy = TRUST_PROXY,
+} = {}) {
+  /** address -> { open, recent: timestamps of the last minute's connections } */
+  const perIp = new Map();
   // code -> { host: ws | null, token, peers: Map<id, ws>, nextId, buffer: frames while host away, awayTimer }
   const rooms = new Map();
   // Plain HTTP for health checks (load balancers, Fly/Render/Railway); WebSocket upgrades on any path.
@@ -69,7 +103,10 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
     res.writeHead(404);
     res.end();
   });
-  const wss = new WebSocketServer({ server, maxPayload: MAX_FRAME });
+  const wss = new WebSocketServer({ server, maxPayload: MAX_FRAME, perMessageDeflate: false });
+  // Socket-level errors (bad handshakes, resets) must never take the process down.
+  server.on('clientError', (_err, socket) => socket.destroy());
+  wss.on('error', () => {});
   server.listen(port, host);
 
   const sendJson = (ws, obj) => {
@@ -77,7 +114,31 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
   };
 
   wss.on('connection', (ws, req) => {
-    const url = new URL(req.url || '/', 'http://relay');
+    // A protocol error (oversized frame, invalid UTF-8, …) closes that socket only.
+    ws.on('error', () => ws.terminate());
+    const ip = clientAddress(req, trustProxy);
+    const now = Date.now();
+    const seen = perIp.get(ip) || { open: 0, recent: [] };
+    seen.recent = seen.recent.filter((t) => now - t < 60000);
+    if (seen.open >= maxConnPerIp || seen.recent.length >= connPerMinPerIp) {
+      ws.close(4029, 'too many connections');
+      return;
+    }
+    seen.open++;
+    seen.recent.push(now);
+    perIp.set(ip, seen);
+    ws.on('close', () => {
+      seen.open--;
+      if (seen.open <= 0 && !seen.recent.some((t) => Date.now() - t < 60000)) perIp.delete(ip);
+    });
+
+    let url;
+    try {
+      url = new URL(req.url || '/', 'http://relay');
+    } catch {
+      ws.close(4004, 'bad request');
+      return;
+    }
     const role = url.searchParams.get('role');
     const code = (url.searchParams.get('room') || '').toUpperCase();
 
@@ -103,7 +164,11 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
     const toHost = (room, obj) => {
       if (room.host) return sendJson(room.host, obj);
       room.buffer.push(obj);
-      if (room.buffer.length > MAX_BUFFERED) room.buffer.shift();
+      room.bufferBytes += obj.data ? obj.data.length : 0;
+      while (room.buffer.length > MAX_BUFFERED || room.bufferBytes > MAX_BUFFERED_BYTES) {
+        const old = room.buffer.shift();
+        room.bufferBytes -= old && old.data ? old.data.length : 0;
+      }
     };
 
     if (role === 'host') {
@@ -112,7 +177,7 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
         // Resume: the host's link dropped and it is coming back with its secret.
         room = rooms.get(code);
         const token = url.searchParams.get('token') || '';
-        if (!room || !room.token || token.length !== room.token.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(room.token))) {
+        if (!room || !room.token || !sameSecret(token, room.token)) {
           ws.close(4004, 'room not found');
           return;
         }
@@ -121,6 +186,7 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
         if (room.awayTimer) clearTimeout(room.awayTimer);
         room.awayTimer = null;
         sendJson(ws, { t: 'room', code: room.code, token: room.token, resumed: true, peers: [...room.peers.keys()] });
+        room.bufferBytes = 0;
         room.buffer.splice(0).forEach((m) => {
           // Drop frames from clients that left while the host was away.
           if (m.t !== 'peer-msg' || room.peers.has(m.peer)) sendJson(ws, m);
@@ -131,7 +197,7 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
           ws.close(4003, 'server busy');
           return;
         }
-        room = { host: ws, peers: new Map(), nextId: 1, code: makeCode(rooms), token: crypto.randomBytes(18).toString('base64url'), buffer: [], awayTimer: null };
+        room = { host: ws, peers: new Map(), nextId: 1, code: makeCode(rooms), token: crypto.randomBytes(18).toString('base64url'), buffer: [], bufferBytes: 0, awayTimer: null };
         rooms.set(room.code, room);
         sendJson(ws, { t: 'room', code: room.code, token: room.token });
       }
@@ -143,12 +209,13 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
         } catch {
           return;
         }
-        if (m && m.t === 'to-peer') {
+        if (!m || typeof m !== 'object') return;
+        if (m.t === 'to-peer') {
           const peer = room.peers.get(m.peer);
           if (peer && peer.readyState === 1) peer.send(typeof m.data === 'string' ? m.data : JSON.stringify(m.data));
-        } else if (m && m.t === 'kick') {
+        } else if (m.t === 'kick') {
           room.peers.get(m.peer)?.close(4000, 'kicked');
-        } else if (m && m.t === 'close-room') {
+        } else if (m.t === 'close-room') {
           leaving = true;
           closeRoom(room);
         }
@@ -179,6 +246,7 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
     if (room.host) sendJson(room.host, { t: 'peer-open', peer: id });
     else sendJson(ws, { t: 'link', host: 'away' });
     ws.on('message', guard((buf) => {
+      if (buf.length > MAX_CLIENT_FRAME) return ws.close(1009, 'message too big');
       toHost(room, { t: 'peer-msg', peer: id, data: buf.toString() });
     }));
     ws.on('close', () => {
@@ -188,6 +256,12 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
   });
 
   const heartbeat = setInterval(() => {
+    // Forget addresses with nothing open and no connection in the last minute.
+    const now = Date.now();
+    perIp.forEach((v, k) => {
+      v.recent = v.recent.filter((t) => now - t < 60000);
+      if (v.open <= 0 && !v.recent.length) perIp.delete(k);
+    });
     wss.clients.forEach((ws) => {
       if (!ws.isAlive) return ws.terminate();
       ws.isAlive = false;
@@ -203,7 +277,7 @@ function createRelayServer({ port = 8787, host, hostGraceMs = HOST_GRACE_MS } = 
       wss.clients.forEach((c) => c.terminate());
       wss.close(() => server.close(() => r()));
     });
-  return { wss, server, rooms, close };
+  return { wss, server, rooms, perIp, close };
 }
 
 module.exports = { createRelayServer };

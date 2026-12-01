@@ -6,6 +6,10 @@ primary_region = "jed"
 [build]
   dockerfile = "Dockerfile"
 
+[env]
+  # Fly's edge proxy connects for every player: read the real address from Fly-Client-IP for per-address limits.
+  TRUST_PROXY = "1"
+
 [http_service]
   internal_port = 8787
   force_https = true

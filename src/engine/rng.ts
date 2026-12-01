@@ -29,7 +29,3 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
 export function nextSeed(rng: Rng): number {
   return Math.floor(rng() * 4294967296) >>> 0;
 }
-
-export function randomSeed(): number {
-  return Math.floor(Math.random() * 4294967296) >>> 0;
-}

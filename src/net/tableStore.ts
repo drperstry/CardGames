@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getGameDef, seatsFor } from '../games/registry';
-import { randomSeed } from '../engine/rng';
+import { secureSeed } from './secrets';
 import { BOT_SPEED_FACTOR, DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
 import { HostSession } from './hostSession';
 import { createLoopbackPair } from './loopback';
@@ -32,13 +32,18 @@ const bump = () => {
 };
 
 export const getRelayUrl = () => getSettings().relayUrl;
-export const setRelayUrl = (u: string) => updateSettings({ relayUrl: u.trim() || DEFAULT_RELAY_URL });
+/** Only WebSocket URLs are kept; anything else (typo, http://, javascript:) falls back to the default relay. */
+export const cleanRelayUrl = (u: string) => {
+  const v = u.trim();
+  return /^wss?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(v) ? v : DEFAULT_RELAY_URL;
+};
+export const setRelayUrl = (u: string) => updateSettings({ relayUrl: cleanRelayUrl(u) });
 
 function newHostSession(gameId: string) {
   const def = getGameDef(gameId);
   const st = getSettings();
   const config = def.config();
-  return new HostSession(def.engine, config, randomSeed(), {
+  return new HostSession(def.engine, config, secureSeed(), {
     seatCount: seatsFor(def, config),
     bot: def.botLevels ? (s: any, seat: number) => def.bot(s, seat, st.botLevel) : def.bot,
     botDelayMs: def.botDelayMs,

@@ -24,7 +24,7 @@ One small instance handles thousands of tables.
 | Port | `$PORT` (default `8787`) |
 | Health check | `GET /healthz` → `{"ok":true,"rooms":N,"clients":N}` |
 | Protocol | WebSocket upgrade on any path; clients need **TLS (`wss://`)** in production |
-| Optional env | `MAX_ROOMS` (default 5000), `HOST_GRACE_MS` (default 90000) |
+| Optional env | `MAX_ROOMS` (default 5000), `HOST_GRACE_MS` (default 90000), `MAX_CONN_PER_IP` (open sockets per address, default 32), `CONN_PER_MIN_PER_IP` (new sockets per address per minute, default 60), `TRUST_PROXY=1` (take the address from `Fly-Client-IP`, else the last `X-Forwarded-For` entry — set it **only** behind a proxy that overwrites those headers; `fly.toml` sets it) |
 
 Built-in protections: 64 KB max frame, 12 players per room, per-connection rate limiting,
 ping/pong heartbeat that drops dead connections every 20s, graceful shutdown on SIGTERM.

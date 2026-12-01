@@ -2,8 +2,9 @@
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
-COPY package.json ./
-RUN npm install --omit=dev --no-audit --no-fund
+COPY package.json package-lock.json ./
+# Locked, audited versions only (no install scripts).
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY relay.js ./
 USER node
 ENV PORT=8787

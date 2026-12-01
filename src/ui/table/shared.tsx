@@ -19,16 +19,19 @@ export interface TurnClock {
 }
 export const TurnClockContext = createContext<TurnClock>({ endsAt: null, totalMs: null, pending: [] });
 
-/** Live progress of the turn clock: seconds left and fraction remaining (1 → 0). */
-export function useTurnProgress(): { secondsLeft: number; fraction: number } | null {
+/**
+ * Live progress of the turn clock: seconds left and fraction remaining (1 → 0).
+ * `active: false` stops the 5 Hz re-render (e.g. a seat that isn't on turn).
+ */
+export function useTurnProgress(active = true): { secondsLeft: number; fraction: number } | null {
   const { endsAt, totalMs } = useContext(TurnClockContext);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (endsAt === null) return;
+    if (endsAt === null || !active) return;
     const h = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(h);
-  }, [endsAt]);
-  if (endsAt === null) return null;
+  }, [endsAt, active]);
+  if (endsAt === null || !active) return null;
   const left = Math.max(0, endsAt - now);
   return { secondsLeft: Math.ceil(left / 1000), fraction: totalMs ? Math.min(1, left / totalMs) : 1 };
 }
@@ -38,24 +41,13 @@ export const clockColor = (fraction: number) => (fraction > 0.5 ? colors.us : fr
 /** Thin bar that shrinks as the turn runs out. */
 export function TimerBar({ seat, width = 72 }: { seat: number; width?: number }) {
   const { pending } = useContext(TurnClockContext);
-  const progress = useTurnProgress();
-  if (!progress || !pending.includes(seat)) return null;
+  const progress = useTurnProgress(pending.includes(seat));
+  if (!progress) return null;
   return (
     <View style={[styles.timerTrack, { width }]} accessibilityLabel={`${progress.secondsLeft} ${t('secondsLeft')}`}>
       <View style={[styles.timerFill, { width: width * progress.fraction, backgroundColor: clockColor(progress.fraction) }]} />
     </View>
   );
-}
-
-/** Seconds left until `endsAt` (local clock), ticking 4×/s; null when no timer. */
-export function useCountdown(endsAt: number | null): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (endsAt === null) return;
-    const h = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(h);
-  }, [endsAt]);
-  return endsAt === null ? null : Math.max(0, Math.ceil((endsAt - now) / 1000));
 }
 
 /** Shared table pieces used by every game's table view. */

@@ -1,4 +1,5 @@
 import { IllegalActionError, sameAction, type GameEngine } from '../engine/types';
+import { secureToken } from './secrets';
 import {
   PROTOCOL_VERSION,
   parseClientMsg,
@@ -13,7 +14,13 @@ export type BotPolicy<State, Action> = (state: State, seat: number) => Action;
 export interface Scheduler {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
+  /** Current time in ms (defaults to Date.now). */
+  now?(): number;
 }
+
+/** Chat/emote flood control per connection: burst size, and ms to earn one more message. */
+const CHAT_BURST = 5;
+const CHAT_REFILL_MS = 1000;
 
 const realScheduler: Scheduler = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -86,9 +93,7 @@ export class HostSession<State, Action, View, Config = unknown> {
     this.state = engine.init(config, seed);
     this.seats = Array.from({ length: opts.seatCount }, () => ({ name: '', kind: 'open' as const }));
     this.scheduler = opts.scheduler ?? realScheduler;
-    let n = 0;
-    this.makeToken =
-      opts.makeToken ?? (() => `${Date.now().toString(36)}-${(n++).toString(36)}-${Math.random().toString(36).slice(2)}`);
+    this.makeToken = opts.makeToken ?? (() => secureToken());
   }
 
   getState(): State {
@@ -112,6 +117,17 @@ export class HostSession<State, Action, View, Config = unknown> {
 
   /** Attach a new peer (loopback, LAN socket, relay client, BLE link...). */
   attach(conn: HostSideConnection) {
+    // Chat/emotes go to everyone: at most a short burst, then about one per second, per connection.
+    let chatTokens = CHAT_BURST;
+    let chatAt = this.scheduler.now?.() ?? Date.now();
+    const chatAllowed = () => {
+      const now = this.scheduler.now?.() ?? Date.now();
+      chatTokens = Math.min(CHAT_BURST, chatTokens + (now - chatAt) / CHAT_REFILL_MS);
+      chatAt = now;
+      if (chatTokens < 1) return false;
+      chatTokens -= 1;
+      return true;
+    };
     conn.onMessage((raw) => {
       // Looked up per message: a player can change seats in the waiting room.
       let seat = this.seatOf(conn);
@@ -121,6 +137,13 @@ export class HostSession<State, Action, View, Config = unknown> {
         if (msg.v !== PROTOCOL_VERSION) {
           conn.send({ t: 'error', code: 'version', message: `Host speaks protocol v${PROTOCOL_VERSION}` });
           return conn.close();
+        }
+        // Already seated on this connection: a second hello must not claim another chair
+        // (one connection holding two seats would see two hands).
+        if (seat >= 0) {
+          this.welcome(seat);
+          this.sendState(seat);
+          return;
         }
         seat = this.claimSeat(conn, msg.name, msg.token, msg.preferredSeat);
         if (seat < 0) {
@@ -140,9 +163,9 @@ export class HostSession<State, Action, View, Config = unknown> {
           if (msg.seat >= 0 && msg.seat < this.seats.length && this.seats[msg.seat].kind !== 'human') this.swapSeats(seat, msg.seat);
           return;
         case 'chat':
-          return this.broadcastRaw({ t: 'chat', seat, text: msg.text });
+          return chatAllowed() ? this.broadcastRaw({ t: 'chat', seat, text: msg.text }) : undefined;
         case 'emote':
-          return this.broadcastRaw({ t: 'emote', seat, id: msg.id });
+          return chatAllowed() ? this.broadcastRaw({ t: 'emote', seat, id: msg.id }) : undefined;
         case 'ping':
           return conn.send({ t: 'pong', at: msg.at });
       }
