@@ -139,6 +139,8 @@ export const GAME_DEFS: Record<string, GameDef> = {
     engine: hokmEngine,
     bot: hokmBot,
     botDelayMs: hokmBotDelay,
+    seatsFor: (c: { players?: number }) => (c.players === 2 ? 2 : 4),
+    teamsFor: (c: { players?: number }) => c.players !== 2,
     config: () => ({ ...getSettings().hokm }),
   },
 };

@@ -25,6 +25,8 @@ export interface TrickMemory {
   outstanding: Card[];
   /** voids[seat] = suits that seat has shown out of. */
   voids: Set<Suit>[];
+  /** Players at the table (4, or 2 for head-to-head games). */
+  players: number;
 }
 
 const strength = (c: Card) => RANKS.indexOf(rankOf(c));
@@ -35,12 +37,13 @@ export function trickMemory(
   current: readonly TrickPlay[],
   seat: number,
   trump: Suit | null,
+  players = 4,
 ): TrickMemory {
   const all = current.length ? [...tricks, current] : tricks;
   const played = new Set<Card>(all.flatMap((t) => t.map((p) => p.card)));
   const mine = new Set(hand);
   const outstanding = buildDeck().filter((c) => !played.has(c) && !mine.has(c));
-  const voids = [0, 1, 2, 3].map(() => new Set<Suit>());
+  const voids = Array.from({ length: players }, () => new Set<Suit>());
   for (const plays of all) {
     if (!plays.length) continue;
     const led = suitOf(plays[0].card);
@@ -48,13 +51,14 @@ export function trickMemory(
   }
   // A suit with nothing left outside my hand is a void for everyone else.
   for (const su of SUITS) {
-    if (!outstanding.some((c) => suitOf(c) === su)) for (let p = 0; p < 4; p++) if (p !== seat) voids[p].add(su);
+    if (!outstanding.some((c) => suitOf(c) === su)) for (let p = 0; p < players; p++) if (p !== seat) voids[p].add(su);
   }
-  return { seat, trump, hand, played, outstanding, voids };
+  return { seat, trump, hand, played, outstanding, voids, players };
 }
 
 export const partnerOf = (seat: number) => (seat + 2) % 4;
 export const isOpponent = (a: number, b: number) => a % 2 !== b % 2;
+const seatsOf = (m: TrickMemory) => Array.from({ length: m.players }, (_x, i) => i);
 
 /** Could `other` still hold a card of `suit`? */
 export function mayHold(m: TrickMemory, other: number, suit: Suit): boolean {
@@ -70,7 +74,7 @@ export function mayRuff(m: TrickMemory, other: number, suit: Suit): boolean {
 /** Can any opponent still hold a trump? */
 export function opponentsMayHaveTrumps(m: TrickMemory): boolean {
   if (!m.trump) return false;
-  return [0, 1, 2, 3].some((o) => isOpponent(o, m.seat) && mayHold(m, o, m.trump!));
+  return seatsOf(m).some((o) => isOpponent(o, m.seat) && mayHold(m, o, m.trump!));
 }
 
 /** Is `card` higher than every outstanding card of its suit? */
@@ -82,7 +86,7 @@ export function isBoss(m: TrickMemory, card: Card): boolean {
 
 /** Seats that haven't played to the current trick yet (excluding me). */
 export function stillToPlay(m: TrickMemory, trick: readonly TrickPlay[]): number[] {
-  return [0, 1, 2, 3].filter((p) => p !== m.seat && !trick.some((x) => x.seat === p));
+  return seatsOf(m).filter((p) => p !== m.seat && !trick.some((x) => x.seat === p));
 }
 
 /**
@@ -111,7 +115,7 @@ export function secureAgainstLater(m: TrickMemory, card: Card, trick: readonly T
 
 /** Is my partner void in `suit` and possibly holding trumps, while no opponent is known to be able to overruff? */
 export function goodLeadForPartnerRuff(m: TrickMemory, suit: Suit): boolean {
-  if (!m.trump || suit === m.trump) return false;
+  if (!m.trump || suit === m.trump || m.players < 4) return false;
   if (!mayRuff(m, partnerOf(m.seat), suit)) return false;
-  return ![0, 1, 2, 3].some((o) => isOpponent(o, m.seat) && mayRuff(m, o, suit));
+  return !seatsOf(m).some((o) => isOpponent(o, m.seat) && mayRuff(m, o, suit));
 }

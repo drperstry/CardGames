@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { isRed, rankOf, RANKS, SUIT_SYMBOL, suitOf, type Card, type Suit } from '../../engine/cards';
+import { isRed, RANK_LABEL, rankOf, RANKS, SUIT_SYMBOL, suitOf, type Card, type Suit } from '../../engine/cards';
 import { team, TRICKS_TO_WIN, type HokmAction, type HokmHandSummary, type HokmView } from '../../games/hokm/engine';
 import { t, tf, useLang } from '../../i18n';
 import type { SeatInfo } from '../../net/protocol';
@@ -23,6 +23,10 @@ export interface HokmTableProps {
 }
 
 const suitColor = (s: Suit, onDark = true) => (isRed(s) ? (onDark ? '#FF8A8A' : colors.red) : onDark ? colors.text : colors.black);
+/** Short card label ("Q♠") kept left-to-right inside Arabic sentences. */
+const short = (c: Card) => `\u2066${RANK_LABEL[rankOf(c)]}${SUIT_SYMBOL[suitOf(c)]}\u2069`;
+/** "Us/Them" for partnerships, "You/Rival" head to head. */
+const sideLabels = (players: number) => (players === 2 ? { mine: t('you'), theirs: t('bsRival') } : { mine: t('us'), theirs: t('them') });
 const resultText = (r: HokmHandSummary) => (r.result === 'kot' ? t('hkKot') : r.result === 'hakemKot' ? t('hkHakemKot') : t('hkHandWon'));
 
 export function HokmTable({ view, seats, onAction, onLeave }: HokmTableProps) {
@@ -30,12 +34,19 @@ export function HokmTable({ view, seats, onAction, onLeave }: HokmTableProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const me = view.seat;
-  const rel = (seat: number) => POS[(seat - me + 4) % 4];
+  const n = view.players === 2 ? 2 : 4;
+  // Head to head: the opponent sits across (top). Four players: physical anticlockwise order.
+  const rel = (seat: number) => POS[n === 2 ? (seat === me ? 0 : 2) : (seat - me + 4) % 4];
+  const sides = sideLabels(n);
   const myTurn = view.turn === me && view.legal.length > 0;
   const myTeam = team(me);
   const trick = useLingeringTrick(view);
   const [sheetOpen, setSheetOpen] = useState(false);
   const name = (s: number) => seats[s]?.name || `#${s + 1}`;
+  // Two players: cards picked for the opening discard, remembered per hand so a new deal starts clean.
+  const [picks, setPicks] = useState<{ round: number; cards: Card[] }>({ round: -1, cards: [] });
+  const toss = view.discardNeed > 0 && picks.round === view.round ? picks.cards : [];
+  const setToss = (cards: Card[]) => setPicks({ round: view.round, cards });
 
   const wasMyTurn = useRef(false);
   useEffect(() => {
@@ -51,13 +62,13 @@ export function HokmTable({ view, seats, onAction, onLeave }: HokmTableProps) {
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <Pressable style={styles.scores} onPress={() => setSheetOpen(true)} accessibilityRole="button" accessibilityLabel={t('scoreSheet')}>
-          <ScoreChip label={t('us')} value={view.scores[myTeam]} color={colors.us} tricks={live ? view.tricksWon[myTeam] : null} />
-          <ScoreChip label={t('them')} value={view.scores[1 - myTeam]} color={colors.them} tricks={live ? view.tricksWon[1 - myTeam] : null} />
+          <ScoreChip label={sides.mine} value={view.scores[myTeam]} color={colors.us} tricks={live ? view.tricksWon[myTeam] : null} />
+          <ScoreChip label={sides.theirs} value={view.scores[1 - myTeam]} color={colors.them} tricks={live ? view.tricksWon[1 - myTeam] : null} />
         </Pressable>
         <View style={styles.contract} accessibilityLabel={view.trump ? `${t('hkHakem')} ${name(view.hakem)} · ${suitName(view.trump)}` : `${t('target')} ${view.targetScore}`}>
           {view.trump ? (
             <Text style={styles.contractText}>
-              👑 <Text style={{ color: suitColor(view.trump) }}>{SUIT_SYMBOL[view.trump]}</Text> · {team(view.hakem) === myTeam ? t('us') : t('them')}
+              👑 <Text style={{ color: suitColor(view.trump) }}>{SUIT_SYMBOL[view.trump]}</Text> · {team(view.hakem) === myTeam ? sides.mine : sides.theirs}
             </Text>
           ) : (
             <Text style={styles.contractDim}>
@@ -68,15 +79,15 @@ export function HokmTable({ view, seats, onAction, onLeave }: HokmTableProps) {
       </View>
 
       <FeltTable>
-        {[1, 2, 3].map((offset) => {
-          const seat = (me + offset) % 4;
+        {Array.from({ length: n - 1 }, (_x, i) => i + 1).map((offset) => {
+          const seat = (me + offset) % n;
           return (
             <SeatBadge
               key={seat}
               pos={rel(seat)}
               info={seats[seat]}
               count={view.handCounts[seat]}
-              isTurn={view.turn === seat && (view.phase === 'playing' || view.phase === 'trump')}
+              isTurn={view.phase === 'discard' ? view.discarded[seat] === false : view.turn === seat && (view.phase === 'playing' || view.phase === 'trump' || view.phase === 'draw')}
               isDealer={view.dealer === seat}
               lastBid={null}
               shownCards={null}
@@ -87,6 +98,8 @@ export function HokmTable({ view, seats, onAction, onLeave }: HokmTableProps) {
         <View style={styles.center} pointerEvents="none">
           {view.phase === 'trump' ? (
             <TrumpBox view={view} name={name} />
+          ) : view.phase === 'discard' || view.phase === 'draw' ? (
+            <StockBox view={view} name={name} />
           ) : (
             <TrickArea plays={trick} rel={rel} cardWidth={Math.min(64, width * 0.15)} winner={live && view.trick.length === 0 ? (view.lastTrick?.winner ?? null) : null} />
           )}
@@ -94,8 +107,8 @@ export function HokmTable({ view, seats, onAction, onLeave }: HokmTableProps) {
       </FeltTable>
 
       {view.hakem === me && view.phase === 'playing' ? <Text style={styles.youHakem}>👑 {t('hkHakem')}</Text> : null}
-      <Actions view={view} myTurn={myTurn} onAction={onAction} name={name} />
-      <Hand view={view} myTurn={myTurn} onAction={onAction} />
+      <Actions view={view} myTurn={myTurn} onAction={onAction} name={name} toss={toss} />
+      <Hand view={view} myTurn={myTurn} onAction={onAction} toss={toss} setToss={setToss} />
       <Summary view={view} myTeam={myTeam} onAction={onAction} onLeave={onLeave} name={name} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen} />
       {view.phase === 'playing' || view.phase === 'trump' ? (
         <HokmScoreSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} view={view} myTeam={myTeam} name={name} />
@@ -130,8 +143,84 @@ function TrumpBox({ view, name }: { view: HokmView; name: (s: number) => string 
   );
 }
 
-function Actions({ view, myTurn, onAction, name }: { view: HokmView; myTurn: boolean; onAction: (a: HokmAction) => void; name: (s: number) => string }) {
+/** Two players: the face-down stock, your peek at its top card, and what the last draw did. */
+function StockBox({ view, name }: { view: HokmView; name: (s: number) => string }) {
+  const d = view.lastDraw;
+  const note = !d
+    ? null
+    : d.seat === view.seat && d.kept && d.thrown
+      ? tf(d.keptFirst ? 'hkYouKept' : 'hkYouTookNext', { kept: short(d.kept), thrown: short(d.thrown) })
+      : tf(d.keptFirst ? 'hkTheyKept' : 'hkTheyTookNext', { name: name(d.seat) });
+  return (
+    <View style={styles.box}>
+      <View style={styles.stockRow}>
+        <View style={styles.stockPile} accessibilityLabel={`${t('hkStock')} ${view.stockCount}`}>
+          <PlayingCard width={44} />
+          <Text style={styles.drawName} numberOfLines={1}>
+            {t('hkStock')} · {num(view.stockCount)}
+          </Text>
+        </View>
+        {view.peek ? (
+          <Animated.View key={view.stockCount} entering={ZoomIn} style={styles.stockPile}>
+            <PlayingCard card={view.peek} width={44} selected />
+          </Animated.View>
+        ) : null}
+      </View>
+      {view.phase === 'discard' ? (
+        view.discardNeed ? null : (
+          <Text style={styles.boxSub}>{tf('hkDiscardWait', { name: name(view.discarded.findIndex((x) => !x)) })}</Text>
+        )
+      ) : note ? (
+        <Text key={view.stockCount} style={styles.boxSub}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function Actions({ view, myTurn, onAction, name, toss }: { view: HokmView; myTurn: boolean; onAction: (a: HokmAction) => void; name: (s: number) => string; toss: Card[] }) {
   if (view.phase === 'handOver' || view.phase === 'gameOver') return <View style={styles.actions} />;
+  if (view.phase === 'discard') {
+    if (!view.discardNeed) return <View style={styles.actions} />;
+    const ready = toss.length === view.discardNeed;
+    return (
+      <Animated.View entering={FadeIn} style={styles.actions}>
+        <Text style={styles.turnText}>{tf('hkDiscardN', { n: num(view.discardNeed) })}</Text>
+        <GameButton
+          label={tf('hkDiscardBtn', { n: `${num(toss.length)}/${num(view.discardNeed)}` })}
+          disabled={!ready}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            onAction({ type: 'discard', cards: toss });
+          }}
+          style={{ marginTop: 6 }}
+        />
+      </Animated.View>
+    );
+  }
+  if (view.phase === 'draw') {
+    if (!myTurn) {
+      return (
+        <View style={styles.actions}>
+          <Text style={styles.waitText}>{tf('hkDrawing', { name: name(view.turn) })}</Text>
+        </View>
+      );
+    }
+    const draw = (keep: boolean) => {
+      Haptics.selectionAsync().catch(() => {});
+      onAction({ type: 'draw', keep });
+    };
+    return (
+      <Animated.View entering={FadeIn} style={styles.actions}>
+        <Text style={styles.drawPrompt}>{t('hkDrawPrompt')}</Text>
+        <View style={[styles.row, { marginTop: 6 }]}>
+          <GameButton label={`✋ ${t('hkKeepTop')}`} onPress={() => draw(true)} />
+          <GameButton label={`🂠 ${t('hkTakeNext')}`} variant="ghost" onPress={() => draw(false)} />
+        </View>
+      </Animated.View>
+    );
+  }
   if (view.phase === 'trump' && myTurn) {
     return (
       <Animated.View entering={FadeIn} style={styles.actions}>
@@ -173,7 +262,19 @@ function sortHand(hand: Card[], trump: Suit | null): Card[] {
     .sort((a, b) => order.indexOf(suitOf(a)) - order.indexOf(suitOf(b)) || RANKS.indexOf(rankOf(b)) - RANKS.indexOf(rankOf(a)));
 }
 
-function Hand({ view, myTurn, onAction }: { view: HokmView; myTurn: boolean; onAction: (a: HokmAction) => void }) {
+function Hand({
+  view,
+  myTurn,
+  onAction,
+  toss,
+  setToss,
+}: {
+  view: HokmView;
+  myTurn: boolean;
+  onAction: (a: HokmAction) => void;
+  toss: Card[];
+  setToss: (cards: Card[]) => void;
+}) {
   const { width } = useWindowDimensions();
   const [picked, setPicked] = useState<Card | null>(null);
   const playable = useMemo(() => new Set(view.legal.flatMap((a) => (a.type === 'play' ? [a.card] : []))), [view.legal]);
@@ -181,6 +282,7 @@ function Hand({ view, myTurn, onAction }: { view: HokmView; myTurn: boolean; onA
   const selected = picked && view.phase === 'playing' && view.hand.includes(picked) ? picked : null;
   const n = Math.max(hand.length, 1);
   const step = n <= 5 ? 0.8 : 0.5;
+  const discarding = view.discardNeed > 0;
   const cardW = Math.min(72, (width - 20) / (n * step + (1 - step)));
   return (
     <View style={styles.handWrap}>
@@ -194,11 +296,17 @@ function Hand({ view, myTurn, onAction }: { view: HokmView; myTurn: boolean; onA
               card={c}
               dealDelay={i * 45}
               width={cardW}
-              selected={selected === c}
+              selected={discarding ? toss.includes(c) : selected === c}
               disabled={myTurn && view.phase === 'playing' && !canPlay}
               style={{ marginLeft: i ? -cardW * (1 - step) : 0 }}
               onPress={
-                view.phase === 'playing'
+                discarding
+                  ? () => {
+                      Haptics.selectionAsync().catch(() => {});
+                      if (toss.includes(c)) setToss(toss.filter((x) => x !== c));
+                      else if (toss.length < view.discardNeed) setToss([...toss, c]);
+                    }
+                  : view.phase === 'playing'
                   ? () => {
                       if (!canPlay) return;
                       if (selected === c) {
@@ -242,6 +350,7 @@ function Summary({
   const visible = view.phase === 'handOver' || view.phase === 'gameOver';
   const canDeal = view.legal.some((a) => a.type === 'nextRound');
   const weWon = r.winnerTeam === myTeam;
+  const sides = sideLabels(view.players);
   const rows: [string, string, string][] = [
     [t('tricks'), num(r.tricks[myTeam]), num(r.tricks[1 - myTeam])],
     [t('hkPoints'), signed(r.awarded[myTeam]), signed(r.awarded[1 - myTeam])],
@@ -253,16 +362,16 @@ function Summary({
         <View style={styles.card}>
           <Text style={styles.title}>
             {view.phase === 'gameOver' && view.winnerTeam !== null
-              ? `${view.winnerTeam === myTeam ? t('us') : t('them')} ${t('winner')}`
+              ? `${view.winnerTeam === myTeam ? sides.mine : sides.theirs} ${t('winner')}`
               : `👑 ${name(r.hakem)} · ${SUIT_SYMBOL[r.trump]}`}
           </Text>
           <Text style={[styles.banner, { color: weWon ? colors.gold : colors.danger }]}>
-            {resultText(r)} ({weWon ? t('us') : t('them')})
+            {resultText(r)} ({weWon ? sides.mine : sides.theirs})
           </Text>
           <View style={styles.sheetRow}>
             <Text style={[styles.cell, styles.label]} />
-            <Text style={[styles.cell, styles.head, { color: colors.us }]}>{t('us')}</Text>
-            <Text style={[styles.cell, styles.head, { color: colors.them }]}>{t('them')}</Text>
+            <Text style={[styles.cell, styles.head, { color: colors.us }]}>{sides.mine}</Text>
+            <Text style={[styles.cell, styles.head, { color: colors.them }]}>{sides.theirs}</Text>
           </View>
           {rows.map(([label, a, b]) => (
             <View key={label} style={styles.sheetRow}>
@@ -316,6 +425,7 @@ function HokmScoreSheet({ visible, onClose, view, myTeam, name }: { visible: boo
       firstHead={t('hkHakem')}
       rows={rows}
       totals={[view.scores[myTeam], view.scores[1 - myTeam]]}
+      sides={view.players === 2 ? [t('you'), t('bsRival')] : undefined}
     />
   );
 }
@@ -334,6 +444,9 @@ const styles = StyleSheet.create({
   drawRow: { flexDirection: 'row', gap: 6, direction: 'ltr', marginBottom: 4 },
   drawCard: { alignItems: 'center', width: 38 },
   drawName: { color: colors.textDim, fontSize: 10, marginTop: 2 },
+  stockPile: { alignItems: 'center', minWidth: 70 },
+  stockRow: { flexDirection: 'row', gap: 12, direction: 'ltr', alignItems: 'flex-end' },
+  drawPrompt: { color: colors.goldSoft, fontSize: 13, textAlign: 'center', fontWeight: '700' },
   notice: { color: colors.goldSoft, fontSize: 12, marginBottom: 6, textAlign: 'center' },
   youHakem: { alignSelf: 'center', color: colors.gold, fontWeight: '800', fontSize: 13 },
   actions: { minHeight: 56, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },

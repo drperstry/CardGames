@@ -22,7 +22,7 @@ const GAMES = [
   { id: 'hearts', en: 'Hearts', ar: 'هارتس', players: '4', emblem: 'Q♠', ready: true },
   { id: 'hand', en: 'Hand', ar: 'هاند', players: '2–4', emblem: '♦', ready: true },
   { id: 'shayeb', en: 'Shayeb', ar: 'الشايب', players: '4', emblem: '👴', ready: true },
-  { id: 'hokm', en: 'Hokm', ar: 'حكم', players: '4', emblem: '👑', ready: true },
+  { id: 'hokm', en: 'Hokm', ar: 'حكم', players: '2/4', emblem: '👑', ready: true },
   { id: 'estimation', en: 'Estimation', ar: 'استميشن', players: '4', emblem: '7', ready: false },
   { id: 'kout', en: 'Kout', ar: 'كوت', players: '4/6', emblem: '🃏', ready: false },
 ] as const;

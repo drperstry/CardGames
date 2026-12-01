@@ -35,7 +35,7 @@ export type HandHouseRules = Pick<HandConfig, 'players' | 'rounds' | 'openMin' |
 
 export type ShayebHouseRules = Pick<ShayebConfig, 'scoring' | 'rounds' | 'penaltyLimit' | 'autoPairs'>;
 
-export type HokmHouseRules = Pick<HokmConfig, 'targetScore'>;
+export type HokmHouseRules = Pick<HokmConfig, 'targetScore' | 'players'>;
 
 export type BotSpeed = 'fast' | 'normal' | 'slow';
 /** Bot skill for games with more than one bot level: 'easy' = basic play, 'normal' = card counting. */
@@ -89,7 +89,7 @@ const DEFAULTS: Settings = {
   hearts: { targetScore: 100, noPointsFirstTrick: true, queenBreaksHearts: false, moon: 'addOthers' },
   hand: { players: 4, rounds: 7, openMin: 51, wilds: 'indicator', escalate: false, aceLowOne: false, dealerRule: 'loser' },
   shayeb: { scoring: 'placement', rounds: 5, penaltyLimit: 5, autoPairs: false },
-  hokm: { targetScore: 7 },
+  hokm: { targetScore: 7, players: 4 },
 };
 
 const KEY = 'majlis.settings.v1';

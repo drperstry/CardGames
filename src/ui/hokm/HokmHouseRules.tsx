@@ -12,7 +12,20 @@ export function HokmHouseRules() {
     <>
       <Text style={styles.section}>{t('houseRules')}</Text>
       <View style={styles.note}>
-        <Text style={styles.label}>{t('ruleTarget')}</Text>
+        <Text style={styles.label}>{t('rulePlayers')}</Text>
+        <View style={styles.chips}>
+          <ChipRow
+            label={t('rulePlayers')}
+            options={[
+              { id: 4 as const, label: `👥 ${t('players4')}` },
+              { id: 2 as const, label: `🧑‍🤝‍🧑 ${t('players2')}` },
+            ]}
+            value={rules.players}
+            onChange={(n) => updateSettings((s) => ({ hokm: { ...s.hokm, players: n } }))}
+          />
+        </View>
+        {rules.players === 2 ? <Text style={styles.hint}>{t('hkTwoHint')}</Text> : null}
+        <Text style={[styles.label, { marginTop: 6 }]}>{t('ruleTarget')}</Text>
         <View style={styles.chips}>
           <ChipRow
             label={t('ruleTarget')}

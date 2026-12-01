@@ -28,6 +28,7 @@ export function TeamScoreSheet({
   firstHead,
   rows,
   totals,
+  sides,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -36,6 +37,8 @@ export function TeamScoreSheet({
   firstHead: string;
   rows: TeamSheetRow[];
   totals: [number, number];
+  /** Column headers; default "Us" / "Them". */
+  sides?: [string, string];
 }) {
   useLang();
   const [open, setOpen] = useState<number | null>(null);
@@ -48,8 +51,8 @@ export function TeamScoreSheet({
           <View style={[styles.row, styles.headRow]}>
             <Text style={[styles.num, styles.head]}>#</Text>
             <Text style={[styles.desc, styles.head]}>{firstHead}</Text>
-            <Text style={[styles.score, styles.head, { color: colors.us }]}>{t('us')}</Text>
-            <Text style={[styles.score, styles.head, { color: colors.them }]}>{t('them')}</Text>
+            <Text style={[styles.score, styles.head, { color: colors.us }]}>{sides?.[0] ?? t('us')}</Text>
+            <Text style={[styles.score, styles.head, { color: colors.them }]}>{sides?.[1] ?? t('them')}</Text>
           </View>
           <ScrollView style={{ maxHeight: 380 }}>
             {rows.map((r, i) => {

@@ -438,6 +438,20 @@ const en = {
   hkPoints: 'Points',
   hkPointsRule: '1 point · kot 2 · Hakem kotted 3',
   hkQuickHint: '7 is the standard match; 3 or 5 for a quick game.',
+  hkTwoHint: 'Head to head: 5 cards each, the Hakem names trump, both discard, then you build your hand from the stock card by card.',
+  hkDiscardN: 'Discard {n} cards face down',
+  hkDiscardBtn: 'Discard {n}',
+  hkDiscardWait: '{name} is discarding…',
+  hkKeepTop: 'Keep it',
+  hkTakeNext: 'Take the next card',
+  hkDrawPrompt: 'Top of the stock — keep it, or throw it and take the next one blind',
+  hkDrawing: '{name} is drawing…',
+  hkYouKept: 'You kept {kept} · threw {thrown}',
+  hkYouTookNext: 'You threw {thrown} · took {kept}',
+  hkTheyKept: '{name} kept the top card',
+  hkTheyTookNext: '{name} threw the top card and took the next',
+  hkStock: 'Stock',
+  hkDiscards: 'Your discards',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -878,6 +892,20 @@ const ar: Record<StringKey, string> = {
   hkPoints: 'النقاط',
   hkPointsRule: 'نقطة · الكَت ٢ · الكَت على الحاكم ٣',
   hkQuickHint: '٧ هي الصكة الأصلية؛ ٣ أو ٥ للعب السريع.',
+  hkTwoHint: 'واحد ضد واحد: ٥ أوراق لكل لاعب، الحاكم يختار الحكم، كلٌّ يرمي أوراقًا، ثم تبني يدك من الكومة ورقة ورقة.',
+  hkDiscardN: 'ارمِ {n} أوراق مقلوبة',
+  hkDiscardBtn: 'ارمِ {n}',
+  hkDiscardWait: '{name} يرمي أوراقه…',
+  hkKeepTop: 'خذها',
+  hkTakeNext: 'خذ اللي تحتها',
+  hkDrawPrompt: 'أعلى الكومة — خذها، أو ارمها وخذ اللي بعدها بدون ما تشوفها',
+  hkDrawing: '{name} يسحب…',
+  hkYouKept: 'أخذت {kept} · رميت {thrown}',
+  hkYouTookNext: 'رميت {thrown} · أخذت {kept}',
+  hkTheyKept: '{name} أخذ الورقة العليا',
+  hkTheyTookNext: '{name} رمى الورقة العليا وأخذ اللي بعدها',
+  hkStock: 'الكومة',
+  hkDiscards: 'أوراقك المرمية',
 };
 
 export type Lang = 'en' | 'ar';

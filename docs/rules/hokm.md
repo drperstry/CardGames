@@ -61,12 +61,32 @@ pagat and jahanshiri.ir agree on **every** rule of the four-player game below, s
   hold some, lead into the partner's void, don't overtake a partner's secure trick.
 - On the first hand the bot Hakem waits ~2.8 s before naming trump so everyone can see the ace draw.
 
+## Two players (house rule "Players: 2 · head to head")
+pagat and jahanshiri.ir describe the two-player game the same way, so it is implemented as written:
+- **First Hakem:** cards face up one at a time, alternately to the two players (seat 0 first), until an
+  ace; the other player is the dealer.
+- **Deal:** five cards to the Hakem and five to the dealer; the other 42 cards are the face-down stock.
+- **Trump:** the Hakem names trump from their five cards.
+- **Opening discard:** the Hakem discards 3 and the other player 2, face down. Both discards are hidden
+  from the other player, so the app lets both discard at the same time (same information as discarding
+  in turn).
+- **Draw:** Hakem first, alternately. On your turn you look at the top card of the stock (only you see
+  it). Keep it — the next card is then discarded face down after you see it — or discard it and take the
+  next card, which you must keep. 21 turns empty the stock: both hold 13, 26 cards are out of play.
+  The other player sees *which* card you kept (top or next) but not the cards; you see your own
+  discards (you may remember them at a real table).
+- **Play and scoring:** as with four: Hakem leads, follow suit or play anything, the hand ends when a
+  player has 7 tricks; 1 point, kot 2 (Hakem takes the first 7) or 3 (the Hakem's opponent takes the
+  first 7). First to 7 points (3/5 quick match). The Hakem keeps the role after a win; otherwise the old
+  Hakem deals and the other player becomes Hakem.
+- **Bot:** discards and draws by a keep value (trumps first, then high cards, a little for length);
+  keeps a stock card when it is a trump, a queen or better, or lengthens a long suit; plays with the
+  shared card tracker (head-to-head aware: no partner logic; the 26 discards count as "may be out").
+
 ## Open questions / variants not implemented
 - **3 players** (51 cards, one 2 removed, 17 each, a hand is won by the first player whose tricks can't
   be equalled): pagat says a 7-7-3 tie gives the hand to the third player; a catsatcards summary gives it
   to the player with the fewest tricks — the same here, but other splits may differ. Not implemented
   until the owner wants it.
-- **2 players** (5 cards each, Hakem discards 3, the other 2, then draw-and-keep-or-discard from the
-  stock): both sources describe it the same way; a candidate for a later run.
 - Some players reportedly play all 13 tricks or score "sar" bonuses in regional variants; no written
   source was found, so they are not offered.

@@ -758,7 +758,8 @@ describe('Hokm hosted table', () => {
     expect(va.hand).toEqual([]);
     expect(vb.hand).toHaveLength(5);
     expect(vb.handCounts).toEqual([0, 5, 0, 0]);
-    expect(getGameDef('hokm').teamsFor).toBeUndefined(); // partnerships
+    expect(hasTeams('hokm', {})).toBe(true); // partnerships
+    expect(seatsFor(getGameDef('hokm'), {})).toBe(4);
     a.clientEnd.close();
     b.clientEnd.close();
     await settle();
@@ -768,5 +769,48 @@ describe('Hokm hosted table', () => {
     }
     expect(hokmEngine.isOver(session.getState())).toBe(true);
     expect(Math.max(...session.getState().scores)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('two players: a 2-seat table, simultaneous face-down discards, hidden draws; bots finish', async () => {
+    const def = getGameDef('hokm');
+    expect(seatsFor(def, { players: 2 })).toBe(2);
+    expect(hasTeams('hokm', { players: 2 })).toBe(false);
+    const scheduler = manualScheduler();
+    const session = new HostSession(hokmEngine, { players: 2, firstHakem: 0, targetScore: 3 }, 5, { seatCount: 2, bot: hokmBot, scheduler });
+    const a = connect(session, 'Ali');
+    const b = connect(session, 'Badr');
+    await settle();
+    session.start();
+    await settle();
+    const v = () => [a, b].map((x) => x.client.snapshot.view as unknown as HokmView);
+    expect(v()[0].hand).toHaveLength(5);
+    expect(v()[1].hand).toHaveLength(5);
+    a.client.act({ type: 'trump', suit: 'S' } as never);
+    await settle();
+    expect(session.getState().phase).toBe('discard');
+    expect(hokmEngine.pendingSeats(session.getState()).sort()).toEqual([0, 1]);
+    // Badr discards first (any order of the cards is accepted), then Ali.
+    const bh = v()[1].hand;
+    b.client.act({ type: 'discard', cards: [bh[3], bh[1]] } as never);
+    await settle();
+    expect(v()[1].discardNeed).toBe(0);
+    expect(v()[0].discardNeed).toBe(3);
+    a.client.act({ type: 'discard', cards: v()[0].hand.slice(0, 3) } as never);
+    await settle();
+    expect(session.getState().phase).toBe('draw');
+    expect(v()[0].peek).toBe(session.getState().stock[0]);
+    expect(v()[1].peek).toBeNull();
+    a.client.act({ type: 'draw', keep: false } as never);
+    await settle();
+    expect(v()[1].lastDraw).toEqual({ seat: 0, keptFirst: false, kept: null, thrown: null });
+    expect(v()[0].lastDraw!.kept).not.toBeNull();
+    a.clientEnd.close();
+    b.clientEnd.close();
+    await settle();
+    let guard = 0;
+    while (!hokmEngine.isOver(session.getState()) && guard++ < 20000) {
+      if (scheduler.runAll() === 0) await settle();
+    }
+    expect(hokmEngine.isOver(session.getState())).toBe(true);
   });
 });
