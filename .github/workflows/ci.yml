@@ -16,3 +16,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --ci
+      # Static website: export every route and fail on missing SEO basics (scripts/web-seo.js).
+      - run: npm run build:web
+        env:
+          EXPO_PUBLIC_SITE_URL: https://example.com

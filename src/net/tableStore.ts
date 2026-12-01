@@ -150,6 +150,7 @@ export interface TableState {
   snap: TableSnapshot<any> | null;
 }
 
+const NO_TABLE: TableState = { table: null, snap: null };
 let cached: { v: number; s: TableState } = { v: -1, s: { table: null, snap: null } };
 
 export function useTable(): TableState {
@@ -162,5 +163,7 @@ export function useTable(): TableState {
       if (cached.v !== version) cached = { v: version, s: { table: active, snap: active?.client.snapshot ?? null } };
       return cached.s;
     },
+    // Static web rendering (and hydration): no table is open.
+    () => NO_TABLE,
   );
 }

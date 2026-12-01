@@ -9,6 +9,8 @@ import { getGameDef } from '../games/registry';
 import { getRelayUrl, hostOnlineTable, joinOnlineTable, setRelayUrl, startBotTable } from '../net/tableStore';
 import { Backdrop, GameButton, Panel } from './kit';
 import { MatchSettingsSheet } from './MatchSettings';
+import { PageHead } from '../seo/PageHead';
+import { GAME_PAGES, gamePage } from '../seo/site';
 import { getPlayerName } from './profile';
 import { Text } from './Text';
 import { colors, GAME_ACCENTS, radius, shadow } from './theme';
@@ -36,6 +38,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
 
   return (
     <Backdrop>
+      {GAME_PAGES[gameId] ? <PageHead page={gamePage(gameId)} /> : null}
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 28, paddingHorizontal: 18 }}>
         <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.back} hitSlop={8}>
           <Text style={styles.backText}>{lang === 'ar' ? '›' : '‹'} {t('backHome')}</Text>
@@ -45,7 +48,9 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
           <LinearGradient colors={accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
             <View style={styles.headerShine} pointerEvents="none" />
             <Text style={styles.headerEmblem}>{EMBLEM[gameId] ?? '♠'}</Text>
-            <Text style={styles.title}>{lang === 'ar' ? title.ar : title.en}</Text>
+            <Text style={styles.title} role="heading" aria-level={1}>
+              {lang === 'ar' ? title.ar : title.en}
+            </Text>
             <Text style={styles.subtitle}>{lang === 'ar' ? title.en : title.ar}</Text>
           </LinearGradient>
         </Animated.View>

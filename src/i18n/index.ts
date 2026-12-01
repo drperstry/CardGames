@@ -1,5 +1,6 @@
 import { getLocales } from 'expo-localization';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import { getSettings, updateSettings } from '../settings';
 
 const en = {
@@ -452,6 +453,25 @@ const en = {
   hkTheyTookNext: '{name} threw the top card and took the next',
   hkStock: 'Stock',
   hkDiscards: 'Your discards',
+  privacyLink: 'Privacy policy',
+  privacyTitle: 'Privacy policy',
+  privacyUpdated: 'Last updated: 1 December 2026',
+  privacyH1: 'The short version',
+  privacyP1: 'Majlis Cards has no accounts, no ads, no analytics and no tracking. We do not sell or share personal data.',
+  privacyH2: 'Stored on your device',
+  privacyP2: 'The name you type, your language, sound and match settings are saved only on your device so the app remembers them. Uninstalling the app (or clearing site data on the web) deletes them.',
+  privacyH3: 'Online games',
+  privacyP3: 'When you host or join an online table, your player name, your moves and any chat phrases or emoji are sent through our relay server to the other players at that table. The relay forwards them in real time and does not store them. Games against bots never leave your device.',
+  privacyH4: 'Network data',
+  privacyP4: 'Like any internet service, the relay sees your IP address while you are connected. It uses it only to deliver messages and to block abuse (connection limits kept in memory for at most a minute). The hosting provider may keep standard, short-lived access logs.',
+  privacyH5: 'Permissions',
+  privacyP5: 'The app uses the internet and vibration (for haptic feedback). It does not ask for your location, contacts, camera, microphone or files.',
+  privacyH6: 'Children',
+  privacyP6: 'The app does not ask for real names, ages, email addresses or any other personal information. Use a nickname when playing online.',
+  privacyH7: 'Contact',
+  privacyP7: 'Questions or requests: use the support contact on the app’s store listing. Changes to this policy are published on this page with a new date.',
+  notFoundTitle: 'This table doesn’t exist',
+  notFoundBody: 'The page you opened isn’t here. Pick a game from the home screen.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -906,15 +926,45 @@ const ar: Record<StringKey, string> = {
   hkTheyTookNext: '{name} رمى الورقة العليا وأخذ اللي بعدها',
   hkStock: 'الكومة',
   hkDiscards: 'أوراقك المرمية',
+  privacyLink: 'سياسة الخصوصية',
+  privacyTitle: 'سياسة الخصوصية',
+  privacyUpdated: 'آخر تحديث: ١ ديسمبر ٢٠٢٦',
+  privacyH1: 'باختصار',
+  privacyP1: 'مجلس الورق ما فيه حسابات ولا إعلانات ولا تحليلات ولا تتبّع. ولا نبيع أو نشارك أي بيانات شخصية.',
+  privacyH2: 'المحفوظ على جهازك',
+  privacyP2: 'الاسم اللي تكتبه واللغة وإعدادات الصوت والمباراة تُحفظ على جهازك فقط عشان يتذكرها التطبيق. حذف التطبيق (أو مسح بيانات الموقع على الويب) يمسحها.',
+  privacyH3: 'اللعب أونلاين',
+  privacyP3: 'لما تستضيف أو تنضم لطاولة أونلاين، يُرسل اسمك وحركاتك وعبارات الدردشة والإيموجي عبر خادم الربط إلى اللاعبين في نفس الطاولة. الخادم يمررها لحظيًا ولا يحفظها. اللعب مع الكمبيوتر ما يطلع من جهازك أبدًا.',
+  privacyH4: 'بيانات الشبكة',
+  privacyP4: 'مثل أي خدمة على الإنترنت، خادم الربط يشوف عنوان IP الخاص بك أثناء الاتصال، ويستخدمه فقط لتوصيل الرسائل ومنع الإساءة (حدود اتصال تبقى في الذاكرة دقيقة على الأكثر). قد يحتفظ مزود الاستضافة بسجلات وصول قياسية لفترة قصيرة.',
+  privacyH5: 'الأذونات',
+  privacyP5: 'التطبيق يستخدم الإنترنت والاهتزاز (للتنبيه باللمس) فقط. ما يطلب موقعك ولا جهات الاتصال ولا الكاميرا ولا الميكروفون ولا الملفات.',
+  privacyH6: 'الأطفال',
+  privacyP6: 'التطبيق ما يطلب الاسم الحقيقي ولا العمر ولا البريد الإلكتروني ولا أي معلومات شخصية. استخدم اسمًا مستعارًا في اللعب أونلاين.',
+  privacyH7: 'التواصل',
+  privacyP7: 'للأسئلة أو الطلبات: استخدم بيانات الدعم في صفحة التطبيق بالمتجر. أي تغيير في هذه السياسة يُنشر في هذه الصفحة بتاريخ جديد.',
+  notFoundTitle: 'هذي الطاولة غير موجودة',
+  notFoundBody: 'الصفحة اللي فتحتها مو موجودة. اختر لعبة من الصفحة الرئيسية.',
 };
 
 export type Lang = 'en' | 'ar';
-let lang: Lang = getSettings().lang ?? (getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en');
+const savedLang = (): Lang => getSettings().lang ?? (getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en');
+// Web pages are pre-rendered in English: start there so hydration matches, then switch to the saved /
+// browser language right after mount (`applySavedLang`). Native apps start in it directly.
+let lang: Lang = Platform.OS === 'web' ? 'en' : savedLang();
 const subs = new Set<() => void>();
 
 export function setLang(l: Lang) {
   lang = l;
   updateSettings({ lang: l });
+  subs.forEach((f) => f());
+}
+
+/** Web: switch from the pre-rendered English to the saved or browser language once the page has hydrated. */
+export function applySavedLang() {
+  const l = savedLang();
+  if (l === lang) return;
+  lang = l;
   subs.forEach((f) => f());
 }
 
@@ -938,6 +988,8 @@ export function useLang() {
       return () => subs.delete(cb);
     },
     () => lang,
+    // Static web pages are rendered in English; a saved Arabic choice applies after hydration.
+    () => 'en' as Lang,
   );
   return { lang: l, t, isRTL: l === 'ar', setLang };
 }

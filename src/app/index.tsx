@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Link, type Href } from 'expo-router';
+import { useEffect, type ReactElement } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '../i18n';
@@ -10,6 +10,8 @@ import { Backdrop } from '../ui/kit';
 import { PlayingCard } from '../ui/PlayingCard';
 import { setPlayerName, usePlayerName } from '../ui/profile';
 import { Text } from '../ui/Text';
+import { PageHead } from '../seo/PageHead';
+import { HOME_PAGE, pageMetadata } from '../seo/site';
 import { colors, GAME_ACCENTS, radius, shadow } from '../ui/theme';
 
 const GAMES = [
@@ -35,6 +37,7 @@ export default function Home() {
 
   return (
     <Backdrop>
+      <PageHead page={HOME_PAGE} />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 28, paddingHorizontal: 18 }}>
         <View style={styles.topRow}>
           <View style={styles.topButtons}>
@@ -43,6 +46,7 @@ export default function Home() {
               style={styles.iconBtn}
               accessibilityRole="switch"
               accessibilityState={{ checked: sound }}
+              aria-checked={sound}
               accessibilityLabel={t('soundEffects')}
             >
               <Text style={styles.iconText}>{sound ? '🔊' : '🔇'}</Text>
@@ -55,7 +59,9 @@ export default function Home() {
 
         <Hero />
 
-        <Text style={styles.title}>{t('appName')}</Text>
+        <Text style={styles.title} role="heading" aria-level={1}>
+          {t('appName')}
+        </Text>
         <Text style={styles.tagline}>{t('tagline')}</Text>
 
         <View style={styles.nameCard}>
@@ -72,10 +78,17 @@ export default function Home() {
           />
         </View>
 
-        <Text style={styles.section}>{t('games')}</Text>
+        <Text style={styles.section} role="heading" aria-level={2}>
+          {t('games')}
+        </Text>
         <View style={styles.grid}>
           {GAMES.map((g, i) => (
-            <Animated.View key={g.id} entering={FadeInDown.delay(70 * i).springify().damping(14)} style={styles.gridItem}>
+            <Animated.View
+              key={g.id}
+              // Web pages are pre-rendered: start visible so the tiles show (and are indexed) before JavaScript runs.
+              entering={Platform.OS === 'web' ? undefined : FadeInDown.delay(70 * i).springify().damping(14)}
+              style={styles.gridItem}
+            >
               <GameTile
                 title={lang === 'ar' ? g.ar : g.en}
                 subtitle={lang === 'ar' ? g.en : g.ar}
@@ -84,11 +97,14 @@ export default function Home() {
                 accent={GAME_ACCENTS[g.id]}
                 ready={g.ready}
                 soon={t('comingSoon')}
-                onPress={() => router.push(`/${g.id}` as never)}
+                href={`/${g.id}` as Href}
               />
             </Animated.View>
           ))}
         </View>
+        <Link href="/privacy" style={styles.footerLink} accessibilityRole="link">
+          <Text style={styles.footerText}>{t('privacyLink')}</Text>
+        </Link>
       </ScrollView>
     </Backdrop>
   );
@@ -105,7 +121,7 @@ function Hero() {
   }, [float]);
   const cards = ['AS', 'KH', 'QD', 'JC'] as const;
   return (
-    <View style={styles.hero} accessible={false}>
+    <View style={styles.hero} accessible={false} aria-hidden>
       <View style={styles.heroGlow} />
       {cards.map((c, i) => (
         <HeroCard key={c} card={c} index={i} float={float} />
@@ -129,6 +145,16 @@ function HeroCard({ card, index, float }: { card: 'AS' | 'KH' | 'QD' | 'JC'; ind
   );
 }
 
+/** Playable tiles are links (`<a href>` on the web, so search engines can follow them). */
+function TileLink({ href, ready, children }: { href: Href; ready: boolean; children: ReactElement }) {
+  if (!ready) return children;
+  return (
+    <Link href={href} asChild>
+      {children}
+    </Link>
+  );
+}
+
 function GameTile(props: {
   title: string;
   subtitle: string;
@@ -137,44 +163,48 @@ function GameTile(props: {
   accent: readonly [string, string];
   ready: boolean;
   soon: string;
-  onPress: () => void;
+  /** A real link (crawlable `<a href>` on the web) for playable games. */
+  href: Href;
 }) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Animated.View style={anim}>
-      <Pressable
-        disabled={!props.ready}
-        onPress={props.onPress}
-        onPressIn={() => scale.set(withSpring(0.95, { damping: 15, stiffness: 300 }))}
-        onPressOut={() => scale.set(withSpring(1, { damping: 10, stiffness: 200 }))}
-        accessibilityRole="button"
-        accessibilityLabel={props.ready ? props.title : `${props.title} — ${props.soon}`}
-        accessibilityState={{ disabled: !props.ready }}
-      >
-        <LinearGradient
-          colors={props.ready ? props.accent : ['#3A4A45', '#25332F']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.tile, !props.ready && { opacity: 0.6 }]}
+      <TileLink href={props.href} ready={props.ready}>
+        <Pressable
+          disabled={!props.ready}
+          onPressIn={() => scale.set(withSpring(0.95, { damping: 15, stiffness: 300 }))}
+          onPressOut={() => scale.set(withSpring(1, { damping: 10, stiffness: 200 }))}
+          accessibilityRole={props.ready ? 'link' : 'button'}
+          accessibilityLabel={props.ready ? props.title : `${props.title} — ${props.soon}`}
+          accessibilityState={{ disabled: !props.ready }}
         >
-          <Text style={styles.tileEmblem}>{props.emblem}</Text>
-          <View style={styles.tileShine} pointerEvents="none" />
-          <Text style={styles.tileTitle}>{props.title}</Text>
-          <Text style={styles.tileSub}>{props.subtitle}</Text>
-          <View style={styles.tileFooter}>
-            <View style={styles.chip}>
-              <Text style={styles.chipText}>👥 {props.players}</Text>
+          <LinearGradient
+            colors={props.ready ? props.accent : ['#3A4A45', '#25332F']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.tile, !props.ready && { opacity: 0.6 }]}
+          >
+            <Text style={styles.tileEmblem}>{props.emblem}</Text>
+            <View style={styles.tileShine} pointerEvents="none" />
+            <Text style={styles.tileTitle}>{props.title}</Text>
+            <Text style={styles.tileSub}>{props.subtitle}</Text>
+            <View style={styles.tileFooter}>
+              <View style={styles.chip}>
+                <Text style={styles.chipText}>👥 {props.players}</Text>
+              </View>
+              {props.ready ? <Text style={styles.play}>▶</Text> : <Text style={styles.soon}>{props.soon}</Text>}
             </View>
-            {props.ready ? <Text style={styles.play}>▶</Text> : <Text style={styles.soon}>{props.soon}</Text>}
-          </View>
-        </LinearGradient>
-      </Pressable>
+          </LinearGradient>
+        </Pressable>
+      </TileLink>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  footerLink: { alignSelf: 'center', marginTop: 24, paddingVertical: 8, paddingHorizontal: 12 },
+  footerText: { color: colors.textDim, fontSize: 13, textDecorationLine: 'underline' },
   topRow: { flexDirection: 'row', justifyContent: 'flex-end' },
   topButtons: { flexDirection: 'row', gap: 8 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center' },
@@ -196,7 +226,7 @@ const styles = StyleSheet.create({
   tagline: { color: colors.textDim, fontSize: 15, textAlign: 'center', marginBottom: 20 },
   nameCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.panel, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.panelBorder, paddingHorizontal: 14 },
   nameEmoji: { fontSize: 20 },
-  input: { flex: 1, color: colors.text, paddingVertical: 14, fontSize: 16, fontFamily: 'Cairo_600SemiBold' },
+  input: { flex: 1, color: colors.text, paddingVertical: 14, fontSize: 16, fontFamily: 'Cairo_700Bold' },
   section: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 26, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   gridItem: { width: '50%', padding: 6 },
@@ -211,3 +241,7 @@ const styles = StyleSheet.create({
   play: { color: '#fff', fontSize: 16, fontWeight: '900' },
   soon: { color: '#fff', fontSize: 11, fontWeight: '700', opacity: 0.9 },
 });
+
+export function generateMetadata() {
+  return pageMetadata(HOME_PAGE);
+}

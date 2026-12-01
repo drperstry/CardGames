@@ -1,0 +1,19 @@
+{
+  "name": "Majlis Cards — مجلس الورق",
+  "short_name": "Majlis Cards",
+  "description": "Baloot, Tarneeb, Trix, 400, Basra, Hokm, Spades, Hearts, Hand and Shayeb — with friends online or against bots, in Arabic and English.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B3D2E",
+  "theme_color": "#0B3D2E",
+  "lang": "en",
+  "dir": "auto",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

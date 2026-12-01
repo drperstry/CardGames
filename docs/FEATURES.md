@@ -35,6 +35,9 @@ On hold until the owner decides the rules (research written up in `docs/research
 - **Internet relay** (`server/relay.js`): room codes, a waiting room with seat picking, team arrangement and kick, automatic reconnection (players reclaim their seat with a token), and host link recovery (the room is held 90 s while the host reconnects).
 - **Not built yet:** local Wi-Fi and Bluetooth play. Both need native modules that must be verified on a device first. Their permissions were removed until then (see SECURITY.md).
 
+## Website
+- Static, pre-rendered pages for home, every game and the privacy policy, with full SEO metadata, a sitemap and robots.txt, a PWA manifest and an Open Graph image. Same game as the app (docs/WEB.md).
+
 ## Engineering
 - Pure TypeScript engines under `src/games/<game>/`, with seeded shuffles and no I/O. 477 Jest tests cover the rules, bots, sessions, relay and security.
 - Expo SDK 58 with Expo Router. EAS profiles: development, preview APK and production. CI runs typecheck and tests.

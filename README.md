@@ -2,7 +2,7 @@
 
 Cross-platform (iOS + Android) multiplayer card games — Baloot first, then Tarneeb, Trix, 400, Basra, Spades, Hearts, Hand, Shayeb, Hokm, Estimation, Kout and more — playable with bots, over local WiFi, Bluetooth, or the internet.
 
-**Guides:** [Setup (development)](docs/SETUP.md) · [Deployment (relay + app stores)](docs/DEPLOYMENT.md) · [Baloot rules](docs/rules/baloot.md) · [400 rules](docs/rules/fourhundred.md) · [Basra rules](docs/rules/basra.md) · [Spades rules](docs/rules/spades.md) · [Hearts rules](docs/rules/hearts.md) · [Hand rules](docs/rules/hand.md) · [Shayeb rules](docs/rules/shayeb.md) · [Hokm rules](docs/rules/hokm.md) · [Feature overview](docs/FEATURES.md) · [Security & performance](docs/SECURITY.md) · [Progress & to-do](PROGRESS.md)
+**Guides:** [Setup (development)](docs/SETUP.md) · [Deployment (relay + app stores)](docs/DEPLOYMENT.md) · [Baloot rules](docs/rules/baloot.md) · [400 rules](docs/rules/fourhundred.md) · [Basra rules](docs/rules/basra.md) · [Spades rules](docs/rules/spades.md) · [Hearts rules](docs/rules/hearts.md) · [Hand rules](docs/rules/hand.md) · [Shayeb rules](docs/rules/shayeb.md) · [Hokm rules](docs/rules/hokm.md) · [Feature overview](docs/FEATURES.md) · [Security & performance](docs/SECURITY.md) · [Store publishing](docs/STORE.md) · [Website & SEO](docs/WEB.md) · [Progress & to-do](PROGRESS.md)
 
 ## Stack
 - **Expo SDK 58 / React Native 0.88 / TypeScript**, Expo Router (`src/app`), Reanimated for animation.

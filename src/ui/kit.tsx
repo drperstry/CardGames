@@ -23,7 +23,8 @@ export function Backdrop({ children, style }: { children?: ReactNode; style?: St
   return (
     <View style={[styles.fill, style]}>
       <LinearGradient colors={gradients.screen} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
-      <View style={styles.watermark} pointerEvents="none">
+      {/* Decoration only: hidden from screen readers and search engines. */}
+      <View style={styles.watermark} pointerEvents="none" aria-hidden>
         {Array.from({ length: 48 }).map((_, i) => (
           <Text key={i} style={[styles.mark, { transform: [{ rotate: `${(i % 5) * 9 - 18}deg` }] }]}>
             {WATERMARK[i % 4]}

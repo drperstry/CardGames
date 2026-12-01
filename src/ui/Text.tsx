@@ -4,14 +4,16 @@ import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
  * App-wide Text: uses the Cairo family (Arabic + Latin) and maps `fontWeight` to the matching
  * Cairo file, because custom fonts on Android don't synthesize weights.
  */
+// Four Cairo weights are bundled (400/700/800/900); 500 and 600 map to the nearest one to keep
+// the web download small.
 export const FONT_BY_WEIGHT: Record<string, string> = {
   '100': 'Cairo_200ExtraLight',
   '200': 'Cairo_200ExtraLight',
   '300': 'Cairo_300Light',
   '400': 'Cairo_400Regular',
   normal: 'Cairo_400Regular',
-  '500': 'Cairo_500Medium',
-  '600': 'Cairo_600SemiBold',
+  '500': 'Cairo_400Regular',
+  '600': 'Cairo_700Bold',
   '700': 'Cairo_700Bold',
   bold: 'Cairo_700Bold',
   '800': 'Cairo_800ExtraBold',

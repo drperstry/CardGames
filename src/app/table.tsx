@@ -12,8 +12,19 @@ import { RulesButton, TurnClockBadge } from '../ui/table/TableOverlay';
 import { QuickChat } from '../ui/table/QuickChat';
 import { useTableSounds } from '../ui/sound';
 import { colors, radius } from '../ui/theme';
+import { PageHead } from '../seo/PageHead';
+import { pageMetadata, TABLE_PAGE } from '../seo/site';
 
 export default function TableScreen() {
+  return (
+    <>
+      <PageHead page={TABLE_PAGE} />
+      <TableContent />
+    </>
+  );
+}
+
+function TableContent() {
   const { t } = useLang();
   const { table, snap } = useTable();
   // Bots are named by the host; show them in the viewer's language.
@@ -231,3 +242,7 @@ const styles = StyleSheet.create({
   linkClosed: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder },
   reconnectNow: { color: colors.ink, textDecorationLine: 'underline', fontWeight: '700' },
 });
+
+export function generateMetadata() {
+  return pageMetadata(TABLE_PAGE);
+}

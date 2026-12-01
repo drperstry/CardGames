@@ -139,5 +139,7 @@ export function useSettings(): Settings {
       return () => subs.delete(cb);
     },
     () => current,
+    // Static web rendering (and hydration) uses the defaults; the stored settings apply right after.
+    () => DEFAULTS,
   );
 }

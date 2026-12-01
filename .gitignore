@@ -9,3 +9,6 @@ android/
 !.env.example
 coverage/
 .DS_Store
+
+# Draft store screenshots (scripts/store-screenshots.js)
+store-screenshots/
