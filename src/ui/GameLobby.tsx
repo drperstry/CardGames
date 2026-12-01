@@ -31,6 +31,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
   const [relay, setRelay] = useState(getRelayUrl());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
   const [sheet, setSheet] = useState<'bots' | 'host' | null>(null);
   const accent = GAME_ACCENTS[gameId] ?? GAME_ACCENTS.baloot;
   const name = () => getPlayerName(lang === 'ar' ? 'أنا' : 'Me');
@@ -82,6 +83,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={5}
+              maxFontSizeMultiplier={1.35}
               style={[styles.codeInput, code.length > 0 && styles.codeTyped]}
               accessibilityLabel={t('roomCode')}
             />
@@ -101,24 +103,34 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </Panel>
 
-        <Text style={styles.section}>📶 {t('nearby')}</Text>
-        <Panel>
-          <Text style={styles.noteText}>{t('nearbyNote')}</Text>
-        </Panel>
-
-        <Text style={styles.section}>⚙️ {t('settings')}</Text>
-        <Panel>
-          <Text style={styles.label}>{t('relayServer')}</Text>
-          <TextInput
-            value={relay}
-            onChangeText={setRelay}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={styles.input}
-            placeholderTextColor={colors.textDim}
-            accessibilityLabel={t('relayServer')}
-          />
-        </Panel>
+        {/* Server address: an advanced setting (self-hosted relays, testing), folded away by default. */}
+        <Pressable
+          onPress={() => setAdvanced((a) => !a)}
+          style={styles.advancedToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: advanced }}
+          hitSlop={8}
+        >
+          <Text style={styles.advancedText}>
+            {advanced ? '▾' : '▸'} {t('advanced')}
+          </Text>
+        </Pressable>
+        {advanced ? (
+          <Panel>
+            <Text style={styles.label}>{t('relayServer')}</Text>
+            <TextInput
+              value={relay}
+              onChangeText={setRelay}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              style={styles.input}
+              placeholderTextColor={colors.textDim}
+              accessibilityLabel={t('relayServer')}
+              maxFontSizeMultiplier={1.35}
+            />
+          </Panel>
+        ) : null}
       </ScrollView>
 
       <MatchSettingsSheet
@@ -184,7 +196,8 @@ const styles = StyleSheet.create({
   codeTyped: { fontSize: 20, letterSpacing: 6, fontFamily: 'Cairo_800ExtraBold' },
   input: { backgroundColor: 'rgba(0,0,0,0.25)', color: colors.text, borderRadius: radius.md, borderWidth: 1, borderColor: colors.panelBorder, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15 },
   error: { color: colors.danger, marginTop: 8, fontWeight: '700' },
-  noteText: { color: colors.textDim, lineHeight: 22 },
+  advancedToggle: { alignSelf: 'flex-start', marginTop: 24, marginBottom: 10, paddingVertical: 6 },
+  advancedText: { color: colors.textDim, fontSize: 15, fontWeight: '700' },
   timerRow: { flexDirection: 'row', gap: 6 },
   timerOpt: { flex: 1, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center' },
   timerOptOn: { backgroundColor: colors.gold, borderColor: colors.gold },

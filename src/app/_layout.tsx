@@ -56,7 +56,10 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.bg0, direction: isRTL ? 'rtl' : 'ltr' },
             animation: 'fade',
           }}
-        />
+        >
+          {/* A game in progress isn't dismissed by an edge swipe; Leave (or Android back) asks first. */}
+          <Stack.Screen name="table" options={{ gestureEnabled: false }} />
+        </Stack>
       </SafeAreaProvider>
     </View>
   );

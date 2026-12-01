@@ -25,5 +25,14 @@
         "EXPO_PUBLIC_RELAY_URL": "wss://majlis-cards-relay.fly.dev"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {}
+    }
   }
 }

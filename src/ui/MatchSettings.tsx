@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, useLang, type StringKey } from '../i18n';
@@ -81,17 +81,18 @@ export function MatchSettingsSheet({
 }) {
   useLang();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { turnSeconds, botSpeed, botLevel } = useSettings();
   return (
-    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" onRequestClose={onClose} safeEdges={['top']}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
-      <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+      <Animated.View entering={SlideInDown.springify().damping(18)} style={[styles.sheet, { paddingBottom: insets.bottom + 16, maxHeight: height - insets.top - 12 }]}>
         <View style={styles.handle} />
         <Text style={styles.title}>⚙️ {t('matchSettings')}</Text>
         <Text style={styles.subtitle}>
           {title} · {mode === 'bots' ? t('playBots') : t('hostOnline')}
         </Text>
-        <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ paddingBottom: 8 }}>
+        <ScrollView style={{ maxHeight: 460, flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 8 }}>
           <Text style={styles.label}>⏱ {t('turnTimer')}</Text>
           <ChipRow
             label={t('turnTimer')}
@@ -217,7 +218,7 @@ export function RulesSummary({ rules }: { rules: MatchRules }) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  backdrop: { flex: 1 },
   sheet: {
     position: 'absolute',
     left: 0,

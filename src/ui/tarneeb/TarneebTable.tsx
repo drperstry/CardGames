@@ -53,7 +53,7 @@ export function TarneebTable({ view, seats, onAction, onLeave }: TarneebTablePro
   return (
     <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.scoreBar}>
-        <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+        <Pressable onPress={onLeave} style={styles.leaveBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <Pressable style={styles.scores} onPress={() => setSheetOpen(true)} accessibilityRole="button" accessibilityLabel={t('scoreSheet')}>
@@ -423,8 +423,8 @@ const styles = StyleSheet.create({
   // Cards always fan left-to-right (corner indices on the left), even in Arabic.
   hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
   hint: { position: 'absolute', top: -2, color: colors.goldSoft, fontSize: 12 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 420, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
   banner: { fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   sheetRow: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },

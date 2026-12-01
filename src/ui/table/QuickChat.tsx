@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -36,6 +37,8 @@ export interface QuickChatProps {
 }
 
 export function QuickChat({ emotes, seats, mySeat, onEmote }: QuickChatProps) {
+  // Floating pieces sit below the score bar, which starts under the status bar / Dynamic Island.
+  const { top } = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const recent = emotes.filter((e) => now - e.at < SHOW_MS && emoteText(e.id));
@@ -57,7 +60,7 @@ export function QuickChat({ emotes, seats, mySeat, onEmote }: QuickChatProps) {
 
   return (
     <>
-      <View style={styles.bubbles} pointerEvents="none">
+      <View style={[styles.bubbles, { top: 210 + top }]} pointerEvents="none">
         {recent.slice(-3).map((e) => (
           <Animated.View key={`${e.seat}-${e.at}`} entering={FadeInUp} exiting={FadeOut} style={[styles.bubble, e.seat === mySeat && styles.mine]}>
             <Text style={styles.bubbleName}>{seats[e.seat]?.name || `#${e.seat + 1}`}</Text>
@@ -67,7 +70,7 @@ export function QuickChat({ emotes, seats, mySeat, onEmote }: QuickChatProps) {
       </View>
 
       {open ? (
-        <Animated.View entering={FadeInUp} style={styles.panel}>
+        <Animated.View entering={FadeInUp} style={[styles.panel, { top: 156 + top }]}>
           <View style={styles.row}>
             {EMOJI.map((e) => (
               <Pressable key={e} onPress={() => send(e)} style={styles.emoji} accessibilityRole="button" accessibilityLabel={e}>
@@ -87,7 +90,7 @@ export function QuickChat({ emotes, seats, mySeat, onEmote }: QuickChatProps) {
 
       <Pressable
         onPress={() => setOpen((o) => !o)}
-        style={({ pressed }) => [styles.fab, pressed && { opacity: 0.8 }]}
+        style={({ pressed }) => [styles.fab, { top: 104 + top }, pressed && { opacity: 0.8 }]}
         accessibilityRole="button"
         accessibilityLabel={t('quickChat')}
       >

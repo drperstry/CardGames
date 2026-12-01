@@ -5,7 +5,7 @@ import { getSettings, updateSettings } from '../settings';
 
 const en = {
   appName: 'Majlis Cards',
-  tagline: 'Play the classics with friends — nearby or anywhere',
+  tagline: 'Play the classics with friends online or against bots',
   yourName: 'Your name',
   games: 'Games',
   comingSoon: 'Coming soon',
@@ -472,13 +472,17 @@ const en = {
   privacyP7: 'Questions or requests: use the support contact on the app’s store listing. Changes to this policy are published on this page with a new date.',
   notFoundTitle: 'This table doesn’t exist',
   notFoundBody: 'The page you opened isn’t here. Pick a game from the home screen.',
+  leaveConfirmTitle: 'Leave the game?',
+  leaveConfirmBody: 'This game ends for you. In an online game a bot takes your seat.',
+  stay: 'Stay',
+  advanced: 'Advanced',
 } as const;
 
 export type StringKey = keyof typeof en;
 
 const ar: Record<StringKey, string> = {
   appName: 'مجلس الورق',
-  tagline: 'العب الكلاسيكيات مع ربعك — قريب أو بعيد',
+  tagline: 'العب الكلاسيكيات مع ربعك أونلاين أو ضد الكمبيوتر',
   yourName: 'اسمك',
   games: 'الألعاب',
   comingSoon: 'قريباً',
@@ -945,6 +949,10 @@ const ar: Record<StringKey, string> = {
   privacyP7: 'للأسئلة أو الطلبات: استخدم بيانات الدعم في صفحة التطبيق بالمتجر. أي تغيير في هذه السياسة يُنشر في هذه الصفحة بتاريخ جديد.',
   notFoundTitle: 'هذي الطاولة غير موجودة',
   notFoundBody: 'الصفحة اللي فتحتها مو موجودة. اختر لعبة من الصفحة الرئيسية.',
+  leaveConfirmTitle: 'تطلع من اللعبة؟',
+  leaveConfirmBody: 'اللعبة بتنتهي عندك. في اللعب أونلاين يكمل الكمبيوتر مكانك.',
+  stay: 'أكمل',
+  advanced: 'إعدادات متقدمة',
 };
 
 export type Lang = 'en' | 'ar';

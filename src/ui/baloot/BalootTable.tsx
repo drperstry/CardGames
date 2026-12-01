@@ -122,7 +122,7 @@ function ScoreBar({ view, myTeam, onLeave, onSheet }: { view: BalootView; myTeam
   const c = view.contract;
   return (
     <View style={styles.scoreBar}>
-      <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+      <Pressable onPress={onLeave} style={styles.leaveBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('leave')}>
         <Text style={styles.leaveText}>✕</Text>
       </Pressable>
       <Pressable style={styles.scores} onPress={onSheet} accessibilityRole="button" accessibilityLabel={t('scoreSheet')}>
@@ -445,7 +445,7 @@ function RoundSummary({
           ) : r.declarerFailed ? (
             <Text style={[styles.banner, { color: colors.danger }]}>{t('khasara')}</Text>
           ) : null}
-          <ScrollView style={{ maxHeight: 320 }}>
+          <ScrollView style={{ maxHeight: 320, flexShrink: 1 }}>
             <View style={styles.sheetRow}>
               <Text style={[styles.sheetCell, styles.sheetHead]} />
               <Text style={[styles.sheetCell, styles.sheetHead, { color: colors.us }]}>{t('us')}</Text>
@@ -703,8 +703,8 @@ const styles = StyleSheet.create({
   playGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12 },
   playOption: { alignItems: 'center', gap: 4 },
   playOptionText: { color: colors.textDim, fontSize: 12, marginTop: 4 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  modalCard: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  modalBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  modalCard: { width: '100%', maxWidth: 420, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   modalTitle: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   banner: { color: colors.goldSoft, fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   sheetLink: { alignSelf: 'center', marginTop: 10, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.panelBorder },

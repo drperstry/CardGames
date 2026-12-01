@@ -23,6 +23,11 @@ Each fix has a regression test in `src/net/__tests__/security.test.ts`.
 | 13 | Medium (deps) | Expo Doctor: missing `expo-asset` peer dependency (crash risk outside Expo Go); patch updates pending within SDK 58. | Installed, and `expo install --fix` run. Expo Doctor passes 20/20. |
 | 14 | Low (supply chain) | The relay's Docker image ran `npm install` without a lockfile. | `server/package-lock.json` added; the Dockerfile uses `npm ci --ignore-scripts`. Relay audit: 0 vulnerabilities. |
 | 15 | Low | The relay-URL setting accepted any string (e.g. `http://`, `javascript:`). | `cleanRelayUrl()` keeps only `ws://` / `wss://` URLs without a query. |
+| 16 | High (transport) | iOS App Transport Security came out of the template as `NSAllowsArbitraryLoads: true` (plain HTTP/WS to any host). | `NSAllowsArbitraryLoads: false`, `NSAllowsLocalNetworking: true` (development / LAN relays only). |
+| 17 | Medium | The relay-URL setting accepted `ws://` to internet hosts, so game traffic and reconnect tokens could travel unencrypted. | Release builds accept `ws://` only for localhost, `*.local` and private IP ranges; otherwise `wss://`. The setting is folded under "Advanced". |
+| 18 | Medium (lifecycle) | Android back / iOS back swipe / browser back left the table without closing it: bots kept playing in the background and a hosted room stayed open for the other players. | The table closes on unmount; native back asks "Leave the game?"; the iOS edge swipe is off on the table. |
+
+Store-policy guard: `npm run check:store` (CI) enforces the permission allowlist, ATS, export compliance, the privacy manifest, an opaque 1024 px icon, and no payment/ads/tracking SDKs or external purchase links. See docs/STORE.md § Payments.
 
 Also checked, no change needed:
 - No game view contains the shuffle seed, other players' hands or the stock (seed check across all 10 games, plus per-game view tests).

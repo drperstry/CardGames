@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -18,6 +19,7 @@ import { AppModal } from '../AppModal';
  */
 export function TurnClockBadge({ myTurn, timedOutAt }: { myTurn: boolean; timedOutAt: number | null }) {
   useLang();
+  const insets = useSafeAreaInsets();
   const progress = useTurnProgress();
   const pulse = useSharedValue(1);
   const warned = useRef(false);
@@ -49,7 +51,7 @@ export function TurnClockBadge({ myTurn, timedOutAt }: { myTurn: boolean; timedO
     <>
       {progress && myTurn ? (
         <Animated.View
-          style={[styles.clock, urgent && styles.clockUrgent, anim]}
+          style={[styles.clock, { bottom: 262 + insets.bottom }, urgent && styles.clockUrgent, anim]}
           pointerEvents="none"
           accessibilityLiveRegion="polite"
           accessibilityLabel={`${progress.secondsLeft} ${t('secondsLeft')}`}
@@ -64,7 +66,7 @@ export function TurnClockBadge({ myTurn, timedOutAt }: { myTurn: boolean; timedO
         </Animated.View>
       ) : null}
       {showNotice ? (
-        <Animated.View entering={FadeIn} exiting={FadeOut} style={styles.notice} pointerEvents="none">
+        <Animated.View entering={FadeIn} exiting={FadeOut} style={[styles.notice, { bottom: 312 + insets.bottom }]} pointerEvents="none">
           <Text style={styles.noticeText}>⌛ {t('timeUp')}</Text>
         </Animated.View>
       ) : null}
@@ -75,11 +77,12 @@ export function TurnClockBadge({ myTurn, timedOutAt }: { myTurn: boolean; timedO
 /** ⚙️ button that shows the match settings everyone is playing with. */
 export function RulesButton({ rules }: { rules: MatchRules | null }) {
   useLang();
+  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   if (!rules) return null;
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} style={styles.fab} accessibilityRole="button" accessibilityLabel={t('matchSettings')}>
+      <Pressable onPress={() => setOpen(true)} style={[styles.fab, { top: 104 + insets.top }]} accessibilityRole="button" accessibilityLabel={t('matchSettings')}>
         <Text style={styles.fabText}>⚙️</Text>
       </Pressable>
       <AppModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -105,7 +108,7 @@ const styles = StyleSheet.create({
   noticeText: { color: '#fff', fontWeight: '800' },
   fab: { position: 'absolute', left: 14, top: 104, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, alignItems: 'center', justifyContent: 'center', ...shadow },
   fabText: { fontSize: 19 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { width: '100%', maxWidth: 420, backgroundColor: colors.bg1, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 420, maxHeight: '100%', backgroundColor: colors.bg1, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 20, fontWeight: '900', marginBottom: 8 },
 });

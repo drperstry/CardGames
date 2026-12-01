@@ -42,7 +42,7 @@ export function BasraTable({ view, seats, onAction, onLeave }: BasraTableProps) 
   return (
     <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.scoreBar}>
-        <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+        <Pressable onPress={onLeave} style={styles.leaveBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <View style={styles.scores}>
@@ -375,8 +375,8 @@ const styles = StyleSheet.create({
   handWrap: { alignItems: 'center', paddingTop: 30, minHeight: 150 },
   hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
   hint: { color: colors.textDim, fontSize: 12, textAlign: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 420, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
   sheetRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   totalRow: { backgroundColor: colors.glass },

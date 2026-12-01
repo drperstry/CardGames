@@ -46,7 +46,7 @@ export function BalootScoreSheet({
             <Text style={[styles.score, styles.head, { color: colors.us }]}>{t('us')}</Text>
             <Text style={[styles.score, styles.head, { color: colors.them }]}>{t('them')}</Text>
           </View>
-          <ScrollView style={{ maxHeight: 380 }}>
+          <ScrollView style={{ maxHeight: 380, flexShrink: 1 }}>
             {history.map((r, i) => (
               <SheetRow key={i} index={i} r={r} seats={seats} myTeam={myTeam} expanded={open === i} onPress={() => setOpen(open === i ? null : i)} />
             ))}
@@ -151,8 +151,8 @@ function BidTimeline({ bids, dealer, name }: { bids: BidRecord[]; dealer: number
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 440, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  card: { width: '100%', maxWidth: 440, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   sub: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },

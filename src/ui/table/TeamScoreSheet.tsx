@@ -54,7 +54,7 @@ export function TeamScoreSheet({
             <Text style={[styles.score, styles.head, { color: colors.us }]}>{sides?.[0] ?? t('us')}</Text>
             <Text style={[styles.score, styles.head, { color: colors.them }]}>{sides?.[1] ?? t('them')}</Text>
           </View>
-          <ScrollView style={{ maxHeight: 380 }}>
+          <ScrollView style={{ maxHeight: 380, flexShrink: 1 }}>
             {rows.map((r, i) => {
               const expanded = open === i;
               const [a, b] = r.points;
@@ -125,8 +125,8 @@ export function BidChips({ head, items }: { head?: string; items: { label: strin
 
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 440, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  card: { width: '100%', maxWidth: 440, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 22, fontWeight: '800', textAlign: 'center' },
   sub: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },

@@ -57,5 +57,26 @@ No accounts, no ads, no tracking.
 بدون حسابات ولا إعلانات ولا تتبّع.
 
 ## Notes
-- Store descriptions must stay accurate. Don't list Estimation or Kout until they ship (both show "Coming soon"), and don't advertise Wi-Fi or Bluetooth play yet.
+- Store descriptions must stay accurate. Estimation and Kout are hidden from the home screen until they ship (no "coming soon" placeholders, App Review 2.1), and Wi-Fi or Bluetooth play is not advertised.
 - When local Wi-Fi or Bluetooth play lands, add its permissions and usage strings (both languages via `locales/*.json`) and update the privacy policy and data-safety answers.
+
+## Payments (policy)
+The app has **no payments**: no in-app purchases, subscriptions, ads, tips, real-money play or betting
+chips. `npm run check:store` (in CI) fails if a card-payment, ads or tracking SDK is added, or an external
+purchase/donation link appears in the app. If monetization is added later:
+- **Digital items** (remove ads, extra themes, coins, a "pro" pass) must use Apple In-App Purchase and
+  Google Play Billing (e.g. `expo-iap`, `react-native-iap` or RevenueCat), with a **Restore purchases**
+  button on iOS. Never link out to a web checkout from the app (App Store 3.1.1 / 3.1.3; Play Payments policy).
+- **Validate receipts on a server** (App Store Server API / Google Play Developer API) before granting
+  anything that matters online; never trust the client's word, and never put store keys in the app.
+- **No real money and no purchasable chips that look like gambling.** Card games with betting or
+  buyable virtual currency count as simulated gambling (17+ / restricted in several Gulf countries).
+  Real-money gaming needs licences and is out of scope.
+- Update the privacy policy, privacy manifest and data-safety answers, and add `docs/PAYMENTS.md`
+  (products, prices, server validation, refund handling). The store check requires that file once an
+  IAP library is installed.
+
+## CI/CD
+- **CI** (`.github/workflows/ci.yml`, every push and PR): typecheck, lint, tests, `check:store`, expo-doctor, and the static website build with its SEO check.
+- **Release** (`.github/workflows/release.yml`, run by hand from the Actions tab): the same checks, then an EAS cloud build for iOS, Android or both (`preview` or `production`). With "submit" ticked on production, the build is auto-submitted: App Store Connect (TestFlight) and Google Play **internal testing** as a draft (`eas.json` → `submit.production`).
+- **Setup once:** add the `EXPO_TOKEN` repository secret (expo.dev → Access tokens), run `npx eas-cli@latest init` and `npx eas-cli@latest credentials` locally (Apple signing and the Google service-account key are stored by EAS, not in GitHub), then do the first Play upload by hand (Google requires it before API submissions).

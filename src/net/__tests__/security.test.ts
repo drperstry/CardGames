@@ -56,6 +56,12 @@ describe('relay URL setting', () => {
     expect(cleanRelayUrl('ws://192.168.1.5:8787')).toBe('ws://192.168.1.5:8787');
     const fallback = cleanRelayUrl('');
     for (const bad of ['http://x.com', 'javascript:alert(1)', 'wss://a b', 'wss://x.com/?room=EVIL']) expect(cleanRelayUrl(bad)).toBe(fallback);
+    // Plain ws:// only on the local network (outside development builds).
+    expect(cleanRelayUrl('ws://relay.example.com', false)).toBe(fallback);
+    expect(cleanRelayUrl('ws://192.168.1.5:8787', false)).toBe('ws://192.168.1.5:8787');
+    expect(cleanRelayUrl('ws://localhost:8787', false)).toBe('ws://localhost:8787');
+    expect(cleanRelayUrl('ws://my-mac.local:8787', false)).toBe('ws://my-mac.local:8787');
+    expect(cleanRelayUrl('ws://relay.example.com', true)).toBe('ws://relay.example.com');
   });
 });
 

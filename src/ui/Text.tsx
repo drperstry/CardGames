@@ -26,10 +26,16 @@ export function setFontsReady(v: boolean) {
   fontsReady = v;
 }
 
-export function Text({ style, ...rest }: TextProps) {
-  if (!fontsReady) return <RNText style={style} {...rest} />;
+/**
+ * Follows the system text size (Dynamic Type / Android font scale) up to 1.35× — beyond that the
+ * card tables would overflow. Pass `maxFontSizeMultiplier` to override.
+ */
+const MAX_SCALE = 1.35;
+
+export function Text({ style, maxFontSizeMultiplier = MAX_SCALE, ...rest }: TextProps) {
+  if (!fontsReady) return <RNText style={style} maxFontSizeMultiplier={maxFontSizeMultiplier} {...rest} />;
   const flat = StyleSheet.flatten(style) ?? {};
   const family = flat.fontFamily ?? FONT_BY_WEIGHT[String(flat.fontWeight ?? '400')] ?? 'Cairo_400Regular';
   // fontWeight must be dropped, or iOS may try to synthesize bold on top of the bold file.
-  return <RNText style={[style, { fontFamily: family, fontWeight: undefined }]} {...rest} />;
+  return <RNText style={[style, { fontFamily: family, fontWeight: undefined }]} maxFontSizeMultiplier={maxFontSizeMultiplier} {...rest} />;
 }

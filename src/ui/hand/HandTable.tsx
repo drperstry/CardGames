@@ -179,7 +179,7 @@ export function HandTable({ view, seats, onAction, onLeave }: HandTableProps) {
   return (
     <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.scoreBar}>
-        <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+        <Pressable onPress={onLeave} style={styles.leaveBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <View style={styles.myScore} accessibilityLabel={`${t('you')} ${view.scores[me]}`}>
@@ -551,7 +551,7 @@ function ScoreSheet({ view, seats, order }: { view: HandView; seats: SeatInfo[];
           </Text>
         ))}
       </View>
-      <ScrollView style={{ maxHeight: 170 }}>
+      <ScrollView style={{ maxHeight: 170, flexShrink: 1 }}>
         {view.history.map((h, i) => (
           <View key={i} style={styles.sheetRow}>
             <Text style={[styles.sheetCell, styles.sheetRound]}>
@@ -635,8 +635,8 @@ const styles = StyleSheet.create({
   jokerText: { color: '#9F3AA8', fontWeight: '900', letterSpacing: 1 },
   wildBadge: { position: 'absolute', right: -4, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#fff' },
   wildBadgeText: { color: colors.ink, fontSize: 10, lineHeight: 13, fontWeight: '900' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { width: '100%', maxWidth: 440, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 16, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  card: { width: '100%', maxWidth: 440, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 16, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   fullHand: { borderRadius: radius.pill, paddingVertical: 4, marginBottom: 8, alignItems: 'center' },
   fullHandText: { color: colors.ink, fontWeight: '900', fontSize: 15 },

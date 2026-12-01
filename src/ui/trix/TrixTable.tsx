@@ -48,7 +48,7 @@ export function TrixTable({ view, seats, onAction, onLeave }: TrixTableProps) {
   return (
     <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.topBar}>
-        <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+        <Pressable onPress={onLeave} style={styles.leaveBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <Pressable
@@ -295,7 +295,7 @@ function DealSummary({ view, onAction, onLeave, name }: { view: TrixView; onActi
           {showSheet ? (
             <TrixSheetGrid history={view.history} seat={view.seat} partners={view.partners} name={name} maxHeight={300} />
           ) : (
-            <ScrollView style={{ maxHeight: 300 }}>
+            <ScrollView style={{ maxHeight: 300, flexShrink: 1 }}>
               {order.map((s) => (
                 <View key={s} style={styles.sheetRow}>
                   <Text style={[styles.cell, styles.label, s === view.seat && { color: colors.goldSoft }]} numberOfLines={1}>
@@ -371,8 +371,8 @@ const styles = StyleSheet.create({
   // Cards always fan left-to-right (corner indices on the left), even in Arabic.
   hand: { flexDirection: 'row', justifyContent: 'center', direction: 'ltr' },
   hint: { position: 'absolute', top: -2, color: colors.goldSoft, fontSize: 12 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { width: '100%', maxWidth: 420, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 420, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 20, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 19, fontWeight: '800', textAlign: 'center', marginBottom: 10 },
   sheetRow: { flexDirection: 'row', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.panelBorder },
   cell: { flex: 1, color: colors.text, textAlign: 'center', fontSize: 16 },

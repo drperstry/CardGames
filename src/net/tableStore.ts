@@ -32,10 +32,20 @@ const bump = () => {
 };
 
 export const getRelayUrl = () => getSettings().relayUrl;
-/** Only WebSocket URLs are kept; anything else (typo, http://, javascript:) falls back to the default relay. */
-export const cleanRelayUrl = (u: string) => {
+/** localhost, *.local and private (RFC 1918) addresses — a relay on your own network. */
+const LOCAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)(:\d+)?$/i;
+
+/**
+ * Only WebSocket URLs are kept; anything else (typo, http://, javascript:) falls back to the default
+ * relay. Unencrypted `ws://` is accepted only for a relay on the local network (or in development):
+ * game traffic and reconnect tokens must not cross the internet in the clear.
+ */
+export const cleanRelayUrl = (u: string, allowInsecure = typeof __DEV__ !== 'undefined' && __DEV__) => {
   const v = u.trim();
-  return /^wss?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(v) ? v : DEFAULT_RELAY_URL;
+  const m = /^(wss?):\/\/([^\s/?#]+)(\/[^\s?#]*)?$/i.exec(v);
+  if (!m) return DEFAULT_RELAY_URL;
+  if (m[1].toLowerCase() === 'ws' && !allowInsecure && !LOCAL_HOST.test(m[2])) return DEFAULT_RELAY_URL;
+  return v;
 };
 export const setRelayUrl = (u: string) => updateSettings({ relayUrl: cleanRelayUrl(u) });
 
@@ -66,6 +76,9 @@ function attachLocalPlayer(session: HostSession<any, any, any, any>, name: strin
   client.subscribe(bump);
   return client;
 }
+
+/** Whether a table (bots, hosted or joined) is open right now. */
+export const hasActiveTable = () => active !== null;
 
 export function leaveTable() {
   if (!active) return;

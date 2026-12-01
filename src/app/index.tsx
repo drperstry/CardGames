@@ -74,6 +74,8 @@ export default function Home() {
             style={styles.input}
             maxLength={24}
             autoCorrect={false}
+            autoComplete="off"
+            maxFontSizeMultiplier={1.35}
             accessibilityLabel={t('yourName')}
           />
         </View>
@@ -82,7 +84,8 @@ export default function Home() {
           {t('games')}
         </Text>
         <View style={styles.grid}>
-          {GAMES.map((g, i) => (
+          {/* Only playable games: store review rejects placeholder ("coming soon") features. */}
+          {GAMES.filter((g) => g.ready).map((g, i) => (
             <Animated.View
               key={g.id}
               // Web pages are pre-rendered: start visible so the tiles show (and are indexed) before JavaScript runs.

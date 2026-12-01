@@ -57,7 +57,7 @@ export function HeartsTable({ view, seats, onAction, onLeave }: HeartsTableProps
   return (
     <Backdrop style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 6 }}>
       <View style={styles.topBar}>
-        <Pressable onPress={onLeave} style={styles.leaveBtn} accessibilityRole="button" accessibilityLabel={t('leave')}>
+        <Pressable onPress={onLeave} style={styles.leaveBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('leave')}>
           <Text style={styles.leaveText}>✕</Text>
         </Pressable>
         <View style={styles.myScore} accessibilityLabel={`${t('you')} ${view.scores[me]}`}>
@@ -313,7 +313,7 @@ function Summary({ view, onAction, onLeave, name }: { view: HeartsView; onAction
                   </Text>
                 ))}
               </View>
-              <ScrollView style={{ maxHeight: 150 }}>
+              <ScrollView style={{ maxHeight: 150, flexShrink: 1 }}>
                 {view.history.map((h) => (
                   <View key={h.round} style={styles.gridRow}>
                     <Text style={[styles.gridCell, styles.label]}>
@@ -374,8 +374,8 @@ const styles = StyleSheet.create({
   hint: { position: 'absolute', top: -2, color: colors.goldSoft, fontSize: 12 },
   newDot: { position: 'absolute', top: -8, left: 2, backgroundColor: colors.gold, borderRadius: 9, width: 18, height: 18, alignItems: 'center', justifyContent: 'center', ...shadow },
   newDotText: { color: colors.ink, fontSize: 11, fontWeight: '900', lineHeight: 14 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { width: '100%', maxWidth: 440, backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 440, maxHeight: '100%', backgroundColor: colors.feltDark, borderRadius: radius.lg, padding: 18, borderWidth: 1, borderColor: colors.panelBorder, ...shadow },
   title: { color: colors.gold, fontSize: 20, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
   moonTitle: { color: colors.gold, fontSize: 15, fontWeight: '800', textAlign: 'center', marginBottom: 8 },
   moonRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', justifyContent: 'center' },

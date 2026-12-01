@@ -59,7 +59,7 @@ export function TrixSheetGrid({
           </Text>
         ))}
       </View>
-      <ScrollView style={{ maxHeight }}>
+      <ScrollView style={{ maxHeight, flexShrink: 1 }}>
         {history.length === 0 ? <Text style={styles.empty}>—</Text> : null}
         {kingdomsOf(history).map((k, i) => {
           const after = k[k.length - 1].scoresAfter;
@@ -141,7 +141,6 @@ export function TrixScoreSheet({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
@@ -149,6 +148,7 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 440,
+    maxHeight: '100%',
     backgroundColor: colors.feltDark,
     borderRadius: radius.lg,
     padding: 16,
