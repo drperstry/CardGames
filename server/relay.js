@@ -1,4 +1,3 @@
-/* eslint-disable */
 /**
  * Majlis Cards internet relay.
  *
