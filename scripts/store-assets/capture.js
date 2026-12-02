@@ -24,65 +24,8 @@ const DEVICES = {
   ipad: { width: 1032, height: 1376, scale: 2, insets: { top: 24, bottom: 20, left: 0, right: 0 } },
 };
 
-const T = {
-  en: { bots: 'Play with bots', start: 'Start game', host: 'Host online table', open: 'Open table', turn: 'Your turn', chat: 'Quick chat', name: 'Sam' },
-  ar: { bots: 'العب مع الكمبيوتر', start: 'ابدأ اللعب', host: 'استضف طاولة أونلاين', open: 'افتح الطاولة', turn: 'دورك', chat: 'دردشة سريعة', name: 'سالم' },
-};
-const CARD_LABEL = /of (spades|hearts|diamonds|clubs)|سبيت|هاص|ديمن|شيريا/;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function until(p, test, ms = 30000, step = 250) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    if (await test()) return true;
-    await sleep(step);
-  }
-  return false;
-}
-const bodyText = (p) => p.evaluate(() => document.body.innerText);
-
-/** Hand cards you can play now (enabled card buttons), left to right. */
-async function playableCards(p) {
-  const all = await p.$$('[role="button"][aria-label]');
-  const out = [];
-  for (const el of all) {
-    const label = (await el.getAttribute('aria-label')) || '';
-    if (!CARD_LABEL.test(label) || (await el.getAttribute('aria-disabled')) === 'true') continue;
-    const box = await el.boundingBox();
-    if (box) out.push({ el, box });
-  }
-  return out.sort((a, b) => a.box.x - b.box.x);
-}
-
-/** Tap a card twice (select, then play) until it's no longer your turn. */
-async function playOneCard(p, t) {
-  for (const c of await playableCards(p)) {
-    await p.mouse.click(c.box.x + 10, c.box.y + 20);
-    await sleep(120);
-    await p.mouse.click(c.box.x + 10, c.box.y + 20);
-    await sleep(350);
-    if (!(await bodyText(p)).includes(t.turn)) return true;
-  }
-  return false;
-}
-
-async function startBots(p, t, game) {
-  await p.goto(`${base}/${game}`);
-  await p.getByText(t.bots).first().waitFor();
-  await p.getByText(t.bots).first().click();
-  await p.getByText(t.start).first().click();
-  await sleep(1500);
-}
-
-/** Hakem: pick the suit we hold most of (the trump buttons are single suit symbols). */
-async function pickTrumpIfAsked(p) {
-  const suits = p.locator('[role="button"][aria-label]').filter({ hasText: /^[♠♥♦♣]$/ });
-  if (await suits.count()) {
-    await suits.first().click();
-    return true;
-  }
-  return false;
-}
+const { T, sleep, until, bodyText, playableCards, playOneCard, startBots: start, pickTrumpIfAsked, setPlayer } = require('./play');
+const startBots = (p, t, game) => start(p, base, t, game);
 
 async function capture(deviceName, lang) {
   const dev = DEVICES[deviceName];
@@ -93,8 +36,7 @@ async function capture(deviceName, lang) {
   const page = await browser.newPage({ viewport: { width: dev.width, height: dev.height }, deviceScaleFactor: dev.scale });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: dev.insets }).catch(() => {});
-  await page.goto(`${base}/robots.txt`);
-  await page.evaluate(([l, n]) => localStorage.setItem('majlis.settings.v1', JSON.stringify({ lang: l, name: n, turnSeconds: 0, botSpeed: 'normal', sound: false })), [lang, t.name]);
+  await setPlayer(page, base, lang);
   const shot = async (name) => {
     await page.screenshot({ path: path.join(dir, `${name}.png`) });
     console.log(`  ${deviceName}/${lang}/${name}`);
