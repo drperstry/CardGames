@@ -1,3 +1,5 @@
+import type { Seed } from './rng';
+
 /**
  * Contract every game engine implements. Engines are pure: no I/O, no clocks,
  * no Math.random. The host session drives them and distributes per-seat views.
@@ -5,7 +7,6 @@
 export type Seat = number;
 /** A number (tests, replays) or a 128-bit secret string (real tables) — see rng.ts. */
 export type { Seed } from './rng';
-import type { Seed } from './rng';
 
 export interface GameEngine<State, Action, View, Config = unknown> {
   readonly id: string;
