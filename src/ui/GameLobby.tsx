@@ -151,8 +151,7 @@ export function GameLobby({ gameId, title, extra }: GameLobbyProps) {
           setBusy(true);
           setRelayUrl(relay);
           try {
-            await hostOnlineTable(gameId, name());
-            go();
+            if (await hostOnlineTable(gameId, name())) go();
           } catch (e) {
             setError(String((e as Error).message ?? e));
           } finally {

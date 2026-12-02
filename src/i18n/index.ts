@@ -476,6 +476,9 @@ const en = {
   leaveConfirmBody: 'This game ends for you. In an online game a bot takes your seat.',
   stay: 'Stay',
   advanced: 'Advanced',
+  hostLeftRoom: 'The host closed the room.',
+  roomNotFound: 'No room with this code. Check the code with the host.',
+  roomFull: 'This room is full.',
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -953,6 +956,9 @@ const ar: Record<StringKey, string> = {
   leaveConfirmBody: 'اللعبة بتنتهي عندك. في اللعب أونلاين يكمل الكمبيوتر مكانك.',
   stay: 'أكمل',
   advanced: 'إعدادات متقدمة',
+  hostLeftRoom: 'المضيف قفل الغرفة.',
+  roomNotFound: 'ما فيه غرفة بهالرمز. تأكد من الرمز مع المضيف.',
+  roomFull: 'الغرفة مليانة.',
 };
 
 export type Lang = 'en' | 'ar';

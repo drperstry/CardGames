@@ -1,5 +1,5 @@
 import { RANKS, SUITS, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, type GameEngine } from '../../engine/types';
 import {
   formMeld,
@@ -105,7 +105,7 @@ export interface TurnInfo {
 
 export interface HandState {
   config: HandConfig;
-  seed: number;
+  seed: Seed;
   /** Deals so far (including deals without a score) — drives the shuffle. */
   dealNo: number;
   /** Rounds that produced a score. */
@@ -153,7 +153,7 @@ export function buildHandDeck(): HCard[] {
 }
 
 function deal(prev: HandState, dealer: number): HandState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.dealNo + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.dealNo + 1, 0x9e3779b1)));
   let stock = shuffle(buildHandDeck(), rng);
   const n = playerCount(prev.config);
   const hands: HCard[][] = zeros(n, null).map(() => []);
@@ -202,13 +202,13 @@ function deal(prev: HandState, dealer: number): HandState {
   };
 }
 
-function init(config: Partial<HandConfig>, seed: number): HandState {
+function init(config: Partial<HandConfig>, seed: Seed): HandState {
   const cfg = { ...DEFAULT_HAND_CONFIG, ...config };
   const n = (cfg.players = playerCount(cfg));
   const dealer = (cfg.firstDealer ?? n - 1) % n;
   const blank: HandState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     dealNo: 0,
     roundsPlayed: 0,
     noScoreStreak: 0,

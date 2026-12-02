@@ -43,7 +43,8 @@ export type HostMsg =
 export interface Connection<Out, In> {
   send(msg: Out): void;
   onMessage(cb: (msg: In) => void): () => void;
-  onClose(cb: () => void): () => void;
+  /** `code`: the transport's close code when it has one (WebSocket close codes from the relay). */
+  onClose(cb: (info?: { code?: number }) => void): () => void;
   close(): void;
 }
 

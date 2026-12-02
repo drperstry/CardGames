@@ -464,7 +464,9 @@ describe('host link recovery over the relay', () => {
     };
     try {
       dropHostLink(code);
-      await waitFor(() => remote.snapshot.status === 'closed', 3000);
+      // The relay closed the room (4001): players are told at once instead of retrying.
+      await waitFor(() => remote.snapshot.status === 'error', 3000);
+      expect(remote.snapshot.errorCode).toBe('host-left');
       expect(relay.rooms.has(code)).toBe(false);
     } finally {
       (globalThis as { WebSocket: unknown }).WebSocket = realWs;
@@ -481,7 +483,8 @@ describe('host link recovery over the relay', () => {
     const remote = new TableClient<BalootView, BalootAction>(joinOnRelay(url, code), 'Remote');
     await waitFor(() => remote.snapshot.status === 'seated');
     host.close();
-    await waitFor(() => remote.snapshot.status === 'closed', 300);
+    await waitFor(() => remote.snapshot.status === 'error', 300);
+    expect(remote.snapshot.errorCode).toBe('host-left');
     expect(relay.rooms.has(code)).toBe(false);
     expect(host.status).toBe('closed');
     session.dispose();

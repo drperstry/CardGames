@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, RANKS, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -83,7 +83,7 @@ export type HokmPhase = 'trump' | 'discard' | 'draw' | 'playing' | 'handOver' | 
 
 export interface HokmState {
   config: HokmConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   hakem: number;
   dealer: number;
@@ -152,8 +152,8 @@ export function scoreHokmHand(tricks: [number, number], hakemTeam: number): { wi
 }
 
 /** Deal face-up cards one at a time anticlockwise from seat 0 until the first ace. */
-export function drawForHakem(seed: number, players = 4): Play[] {
-  const deck = shuffle(buildDeck(), createRng((seed ^ 0x5bd1e995) >>> 0));
+export function drawForHakem(seed: Seed, players = 4): Play[] {
+  const deck = shuffle(buildDeck(), createRng(mixSeed(seed, 0x5bd1e995)));
   const out: Play[] = [];
   for (let i = 0; i < deck.length; i++) {
     out.push({ seat: i % players, card: deck[i] });
@@ -166,7 +166,7 @@ export function drawForHakem(seed: number, players = 4): Play[] {
 
 /** Shuffle and deal 5-4-4 starting with the Hakem (the dealer's right), anticlockwise. */
 function deal(prev: HokmState, hakem: number): HokmState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1)));
   const deck = shuffle(buildDeck(), rng);
   const n = playerCount(prev.config);
   const fresh = {
@@ -200,15 +200,15 @@ function deal(prev: HokmState, hakem: number): HokmState {
   return { ...prev, ...fresh, hands, stock: [] };
 }
 
-function init(config: Partial<HokmConfig>, seed: number): HokmState {
+function init(config: Partial<HokmConfig>, seed: Seed): HokmState {
   const cfg = { ...DEFAULT_HOKM_CONFIG, ...config };
   cfg.players = playerCount(cfg);
   const n = cfg.players;
-  const aceDraw = cfg.firstHakem === undefined ? drawForHakem(seed >>> 0, n) : [];
+  const aceDraw = cfg.firstHakem === undefined ? drawForHakem(normSeed(seed), n) : [];
   const hakem = cfg.firstHakem ?? aceDraw[aceDraw.length - 1].seat;
   const blank: HokmState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     hakem,
     dealer: leftOf(hakem, n),

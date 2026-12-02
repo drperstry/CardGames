@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, RANKS, suitOf, type Card, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -87,7 +87,7 @@ export type SpadesPhase = 'bidding' | 'exchange' | 'playing' | 'roundOver' | 'ga
 
 export interface SpadesState {
   config: SpadesConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   dealer: number;
   phase: SpadesPhase;
@@ -216,7 +216,7 @@ export function blindNilAllowed(cfg: Pick<SpadesConfig, 'allowNil' | 'blindNil'>
 // ───────────────────────── Setup ─────────────────────────
 
 function deal(prev: SpadesState, dealer: number): SpadesState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1)));
   const deck = shuffle(buildDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   // One card at a time, clockwise, starting with the player on the dealer's left (pagat, Bicycle).
@@ -242,12 +242,12 @@ function deal(prev: SpadesState, dealer: number): SpadesState {
   };
 }
 
-function init(config: Partial<SpadesConfig>, seed: number): SpadesState {
+function init(config: Partial<SpadesConfig>, seed: Seed): SpadesState {
   const cfg = { ...DEFAULT_SPADES_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 1; // seat 0 (dealer's left) bids and leads first
   const blank: SpadesState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     dealer,
     phase: 'bidding',

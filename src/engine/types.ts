@@ -3,13 +3,16 @@
  * no Math.random. The host session drives them and distributes per-seat views.
  */
 export type Seat = number;
+/** A number (tests, replays) or a 128-bit secret string (real tables) — see rng.ts. */
+export type { Seed } from './rng';
+import type { Seed } from './rng';
 
 export interface GameEngine<State, Action, View, Config = unknown> {
   readonly id: string;
   readonly minPlayers: number;
   readonly maxPlayers: number;
   /** Create a new game. `seed` drives all shuffles. */
-  init(config: Config, seed: number): State;
+  init(config: Config, seed: Seed): State;
   /** Seat(s) whose input is awaited right now (empty when nothing is pending). */
   pendingSeats(state: State): Seat[];
   /** All legal actions for a seat in the current state. */

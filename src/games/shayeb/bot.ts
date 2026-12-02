@@ -1,3 +1,4 @@
+import { createRng, mixSeed } from '../../engine/rng';
 import { shayebEngine, type ShayebAction, type ShayebState } from './engine';
 
 /** Small deterministic hash so a bot's "random" pick is reproducible from the game state. */
@@ -20,7 +21,13 @@ export function shayebBot(s: ShayebState, seat: number): ShayebAction {
   const thr = legal.find((a) => a.type === 'throwPairs');
   if (thr) return thr;
   const draws = legal.filter((a) => a.type === 'draw');
-  if (draws.length) return draws[mix(s.seed, s.round, s.draws, seat) % draws.length];
+  if (draws.length) {
+    const pick =
+      typeof s.seed === 'number'
+        ? mix(s.seed, s.round, s.draws, seat)
+        : Math.floor(createRng(mixSeed(s.seed, s.round, s.draws, seat))() * 4294967296);
+    return draws[pick % draws.length];
+  }
   return legal[0];
 }
 

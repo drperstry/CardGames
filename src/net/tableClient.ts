@@ -31,6 +31,9 @@ export interface TableSnapshot<View> {
   hostAway: boolean;
 }
 
+/** Relay close codes that end the session (retrying cannot help). */
+const FINAL_CLOSE: Record<number, string> = { 4000: 'kicked', 4001: 'host-left', 4004: 'not-found', 4005: 'full' };
+
 export interface TableClientOptions {
   token?: string;
   preferredSeat?: number;
@@ -130,9 +133,9 @@ export class TableClient<View, Action> {
           return;
       }
     });
-    conn.onClose(() => {
+    conn.onClose((info) => {
       if (conn !== this.conn) return;
-      this.onDrop();
+      this.onDrop(info?.code);
     });
     conn.send({
       t: 'hello',
@@ -143,11 +146,14 @@ export class TableClient<View, Action> {
     });
   }
 
-  private onDrop() {
+  private onDrop(code?: number) {
     if (this.left || this.snap.status === 'error') {
       if (!this.left) return;
       return this.set({ status: 'closed' });
     }
+    // The relay closed us for good (see server/relay.js): don't retry for ~40 s, say why.
+    const final = FINAL_CLOSE[code ?? 0];
+    if (final) return this.set({ status: 'error', error: null, errorCode: final });
     // Only reconnect if we can open new links and we once had a seat (or are mid-retry).
     const canRetry = this.factory && (this.snap.token || this.snap.status === 'reconnecting');
     if (!canRetry || this.snap.attempts >= this.backoff.length) return this.set({ status: 'closed' });

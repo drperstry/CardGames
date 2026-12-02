@@ -163,10 +163,10 @@ function createRelayServer({
     const toHost = (room, obj) => {
       if (room.host) return sendJson(room.host, obj);
       room.buffer.push(obj);
-      room.bufferBytes += obj.data ? obj.data.length : 0;
+      room.bufferBytes += obj.data ? Buffer.byteLength(obj.data) : 0; // bytes, not UTF-16 units (Arabic text is 2 bytes a character)
       while (room.buffer.length > MAX_BUFFERED || room.bufferBytes > MAX_BUFFERED_BYTES) {
         const old = room.buffer.shift();
-        room.bufferBytes -= old && old.data ? old.data.length : 0;
+        room.bufferBytes -= old && old.data ? Buffer.byteLength(old.data) : 0;
       }
     };
 

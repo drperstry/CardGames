@@ -1,4 +1,4 @@
-import { IllegalActionError, sameAction, type GameEngine } from '../engine/types';
+import { IllegalActionError, sameAction, type GameEngine, type Seed } from '../engine/types';
 import { secureToken } from './secrets';
 import {
   PROTOCOL_VERSION,
@@ -80,6 +80,8 @@ export class HostSession<State, Action, View, Config = unknown> {
   private timedOutSeat: number | null = null;
   private readonly scheduler: Scheduler;
   private started = false;
+  /** After dispose(): no timers, no bots, no messages (closing seats must not restart play). */
+  private disposed = false;
   /** The link to remote players is down (relay reconnecting): their clocks must not run. */
   private linkDown = false;
   private readonly makeToken: () => string;
@@ -87,7 +89,7 @@ export class HostSession<State, Action, View, Config = unknown> {
   constructor(
     private readonly engine: GameEngine<State, Action, View, Config>,
     config: Config,
-    seed: number,
+    seed: Seed,
     private readonly opts: HostSessionOptions<State, Action>,
   ) {
     this.state = engine.init(config, seed);
@@ -129,6 +131,7 @@ export class HostSession<State, Action, View, Config = unknown> {
       return true;
     };
     conn.onMessage((raw) => {
+      if (this.disposed) return;
       // Looked up per message: a player can change seats in the waiting room.
       let seat = this.seatOf(conn);
       const msg = parseClientMsg(raw);
@@ -158,6 +161,8 @@ export class HostSession<State, Action, View, Config = unknown> {
       if (seat < 0) return;
       switch (msg.t) {
         case 'action':
+          // No moves in the waiting room: the game starts when the host presses Start.
+          if (!this.started) return conn.send({ t: 'rejected', seq: msg.seq, reason: 'Game not started' });
           return this.handleAction(seat, msg.action as Action, msg.seq, conn);
         case 'sit':
           if (msg.seat >= 0 && msg.seat < this.seats.length && this.seats[msg.seat].kind !== 'human') this.swapSeats(seat, msg.seat);
@@ -171,6 +176,7 @@ export class HostSession<State, Action, View, Config = unknown> {
       }
     });
     conn.onClose(() => {
+      if (this.disposed) return;
       const seat = this.seatOf(conn);
       if (seat >= 0) {
         this.seats[seat].conn = undefined;
@@ -262,6 +268,7 @@ export class HostSession<State, Action, View, Config = unknown> {
   }
 
   dispose() {
+    this.disposed = true;
     if (this.botTimer !== null) this.scheduler.clearTimeout(this.botTimer);
     this.botTimer = null;
     this.clearTurnTimer();
@@ -333,7 +340,7 @@ export class HostSession<State, Action, View, Config = unknown> {
   }
 
   private scheduleBots() {
-    if (this.botTimer !== null || !this.started || this.engine.isOver(this.state)) return;
+    if (this.disposed || this.botTimer !== null || !this.started || this.engine.isOver(this.state)) return;
     if (this.opts.botInterrupt) {
       for (let seat = 0; seat < this.seats.length; seat++) {
         if (!this.isBotControlled(seat)) continue;
@@ -386,6 +393,7 @@ export class HostSession<State, Action, View, Config = unknown> {
 
   /** (Re)start the turn clock once per state change, for pending seats played by connected humans. */
   private armTurnTimer() {
+    if (this.disposed) return;
     const ms = this.opts.turnTimeoutMs ?? 0;
     if (this.keepTurnTimer && this.turnTimer !== null) {
       this.keepTurnTimer = false;

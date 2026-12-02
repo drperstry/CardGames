@@ -91,7 +91,17 @@ function TableContent() {
   if (snap.status === 'error' || snap.status === 'closed') {
     return (
       <Center>
-        <Text style={styles.dim}>{snap.errorCode === 'kicked' ? t('kickedOut') : (snap.error ?? t('connectionClosed'))}</Text>
+        <Text style={styles.dim}>
+          {snap.errorCode === 'kicked'
+            ? t('kickedOut')
+            : snap.errorCode === 'host-left'
+              ? t('hostLeftRoom')
+              : snap.errorCode === 'not-found'
+                ? t('roomNotFound')
+                : snap.errorCode === 'full'
+                  ? t('roomFull')
+                  : (snap.error ?? t('connectionClosed'))}
+        </Text>
         <Btn label={t('backHome')} onPress={leave} />
       </Center>
     );

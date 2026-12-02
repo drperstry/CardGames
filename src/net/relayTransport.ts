@@ -98,7 +98,7 @@ export function hostOnRelay(relayUrl: string, onPeer: (conn: HostSideConnection)
         if (p.open && ws.readyState === 1) ws.send(JSON.stringify({ t: 'to-peer', peer: id, data: JSON.stringify(msg) }));
       },
       onMessage: (cb) => p.msg.on(cb),
-      onClose: (cb) => p.close.on(cb),
+      onClose: (cb) => p.close.on(() => cb()),
       close: () => {
         if (!p.open) return;
         p.open = false;
@@ -192,7 +192,7 @@ export function hostOnRelay(relayUrl: string, onPeer: (conn: HostSideConnection)
 export function joinOnRelay(relayUrl: string, code: string): ClientSideConnection {
   const ws = new WebSocket(`${relayUrl.replace(/\/$/, '')}/?room=${encodeURIComponent(code.trim().toUpperCase())}`);
   const msg = emitter<HostMsg>();
-  const closed = emitter<void>();
+  const closed = emitter<{ code?: number }>();
   const outbox: string[] = [];
   ws.onopen = () => {
     outbox.splice(0).forEach((f) => ws.send(f));
@@ -204,7 +204,7 @@ export function joinOnRelay(relayUrl: string, code: string): ClientSideConnectio
       /* ignore malformed */
     }
   };
-  ws.onclose = () => closed.emit();
+  ws.onclose = (ev) => closed.emit({ code: ev.code });
   return {
     send: (m) => {
       const f = JSON.stringify(m);

@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, type Card, type Rank } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -69,7 +69,7 @@ export type BasraPhase = 'playing' | 'roundOver' | 'gameOver';
 
 export interface BasraState {
   config: BasraConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   dealer: number;
   phase: BasraPhase;
@@ -202,7 +202,7 @@ function dealHands(stock: Card[], dealer: number, players: number): { hands: Car
 export const badFloorCard = (c: Card, cfg: Pick<BasraConfig, 'sevenDiamonds'>) => isSweeper(c, cfg);
 
 function deal(prev: BasraState, dealer: number): BasraState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1)));
   let stock = shuffle(buildDeck(), rng);
   const dealt = dealHands(stock, dealer, playerCount(prev.config));
   stock = dealt.stock;
@@ -233,13 +233,13 @@ function deal(prev: BasraState, dealer: number): BasraState {
   };
 }
 
-function init(config: Partial<BasraConfig>, seed: number): BasraState {
+function init(config: Partial<BasraConfig>, seed: Seed): BasraState {
   const cfg = { ...DEFAULT_BASRA_CONFIG, ...config };
   cfg.players = playerCount(cfg);
   const dealer = (cfg.firstDealer ?? cfg.players - 1) % cfg.players;
   const blank: BasraState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     dealer,
     phase: 'playing',

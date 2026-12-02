@@ -193,7 +193,7 @@ describe('relay hardening', () => {
       await new Promise((r) => setTimeout(r, 100));
       const room = r2.rooms.get(code);
       expect(room.bufferBytes).toBeLessThanOrEqual(256 * 1024);
-      expect(room.buffer.reduce((n: number, m: { data: string }) => n + m.data.length, 0)).toBe(room.bufferBytes);
+      expect(room.buffer.reduce((n: number, m: { data: string }) => n + Buffer.byteLength(m.data), 0)).toBe(room.bufferBytes);
       c.close();
     } finally {
       await r2.close();

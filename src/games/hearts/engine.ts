@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, RANKS, suitOf, type Card } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -74,7 +74,7 @@ export type HeartsPhase = 'passing' | 'playing' | 'moonChoice' | 'roundOver' | '
 
 export interface HeartsState {
   config: HeartsConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   dealer: number;
   phase: HeartsPhase;
@@ -180,7 +180,7 @@ function startPlay(s: HeartsState): HeartsState {
 }
 
 function deal(prev: HeartsState, dealer: number): HeartsState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1)));
   const deck = shuffle(buildDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   // One at a time, clockwise, starting on the dealer's left (pagat, Bicycle).
@@ -204,12 +204,12 @@ function deal(prev: HeartsState, dealer: number): HeartsState {
   return passDirFor(prev.round) === 'none' ? startPlay(st) : st;
 }
 
-function init(config: Partial<HeartsConfig>, seed: number): HeartsState {
+function init(config: Partial<HeartsConfig>, seed: Seed): HeartsState {
   const cfg = { ...DEFAULT_HEARTS_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 1;
   const blank: HeartsState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     dealer,
     phase: 'passing',

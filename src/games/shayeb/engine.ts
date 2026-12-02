@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, type Card, type Rank } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -72,7 +72,7 @@ export interface ShayebRoundSummary {
 
 export interface ShayebState {
   config: ShayebConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   dealer: number;
   phase: ShayebPhase;
@@ -122,7 +122,7 @@ export function giverOf(s: Pick<ShayebState, 'hands'>, seat: number): number | n
 }
 
 function rngFor(s: ShayebState) {
-  return createRng((s.seed ^ Math.imul(s.round + 1, 0x9e3779b1) ^ Math.imul(s.nonce + 1, 0x85ebca6b)) >>> 0);
+  return createRng(mixSeed(s.seed, Math.imul(s.round + 1, 0x9e3779b1), Math.imul(s.nonce + 1, 0x85ebca6b)));
 }
 
 function throwFor(s: ShayebState, seat: number): ShayebState {
@@ -137,7 +137,7 @@ function throwFor(s: ShayebState, seat: number): ShayebState {
 // ───────────────────────── Setup ─────────────────────────
 
 function deal(prev: ShayebState, dealer: number): ShayebState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1)));
   const pack = shuffle(shayebDeck(), rng);
   const hands: Card[][] = Array.from({ length: PLAYERS }, () => []);
   // One at a time, anticlockwise from the dealer's right: that player gets the 49th card.
@@ -161,12 +161,12 @@ function deal(prev: ShayebState, dealer: number): ShayebState {
   return maybeStartPlay(s);
 }
 
-function init(config: Partial<ShayebConfig>, seed: number): ShayebState {
+function init(config: Partial<ShayebConfig>, seed: Seed): ShayebState {
   const cfg: ShayebConfig = { ...DEFAULT_SHAYEB_CONFIG, ...config };
   const dealer = (cfg.firstDealer ?? PLAYERS - 1) % PLAYERS;
   const blank: ShayebState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     dealer,
     phase: 'opening',

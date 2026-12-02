@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, RANKS, suitOf, type Card, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -65,7 +65,7 @@ export type FourHundredPhase = 'bidding' | 'playing' | 'roundOver' | 'gameOver';
 
 export interface FourHundredState {
   config: FourHundredConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   /** Deals thrown in because the bids were too low (also feeds the shuffle seed). */
   redeals: number;
@@ -177,7 +177,7 @@ export function scoreRound(
 // ───────────────────────── Setup ─────────────────────────
 
 function deal(prev: FourHundredState, dealer: number): FourHundredState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1) ^ Math.imul(prev.redeals + 1, 0x85ebca6b)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1), Math.imul(prev.redeals + 1, 0x85ebca6b)));
   const deck = shuffle(buildDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   // Anticlockwise from the dealer's right in packets of 1-2-2-2-2-2-2 (pagat).
@@ -200,12 +200,12 @@ function deal(prev: FourHundredState, dealer: number): FourHundredState {
   };
 }
 
-function init(config: Partial<FourHundredConfig>, seed: number): FourHundredState {
+function init(config: Partial<FourHundredConfig>, seed: Seed): FourHundredState {
   const cfg = { ...DEFAULT_FOURHUNDRED_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 3;
   const blank: FourHundredState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     redeals: 0,
     dealer,

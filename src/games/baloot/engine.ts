@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 import {
   balootHolder,
@@ -170,7 +170,7 @@ export type Phase = 'bidding' | 'doubling' | 'playing' | 'roundOver' | 'gameOver
 
 export interface BalootState {
   config: BalootConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   dealer: number;
   phase: Phase;
@@ -214,8 +214,8 @@ export function isKaweshHand(hand: readonly Card[]): boolean {
 
 // ───────────────────────────── Setup ─────────────────────────────
 
-function roundSeed(seed: number, round: number, redeal: number) {
-  return (seed ^ Math.imul(round + 1, 0x9e3779b1) ^ Math.imul(redeal + 1, 0x85ebca6b)) >>> 0;
+function roundSeed(seed: Seed, round: number, redeal: number): Seed {
+  return mixSeed(seed, Math.imul(round + 1, 0x9e3779b1), Math.imul(redeal + 1, 0x85ebca6b));
 }
 
 function dealRound(
@@ -264,13 +264,13 @@ function dealRound(
   };
 }
 
-function init(config: Partial<BalootConfig>, seed: number): BalootState {
+function init(config: Partial<BalootConfig>, seed: Seed): BalootState {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 3;
   return dealRound(
     {
       config: cfg,
-      seed: seed >>> 0,
+      seed: normSeed(seed),
       round: 0,
       dealer,
       phase: 'bidding',

@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, RANKS, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -92,7 +92,7 @@ export type TarneebPhase = 'bidding' | 'trump' | 'playing' | 'roundOver' | 'game
 
 export interface TarneebState {
   config: TarneebConfig;
-  seed: number;
+  seed: Seed;
   round: number;
   redeals: number;
   dealer: number;
@@ -211,7 +211,7 @@ export function throwInReason(s: TarneebState, seat: number): 'weak' | 'long' | 
 // ───────────────────────── Setup ─────────────────────────
 
 function deal(prev: TarneebState, dealer: number, redeal: number): TarneebState {
-  const rng = createRng((prev.seed ^ Math.imul(prev.round + 1, 0x9e3779b1) ^ Math.imul(redeal + 1, 0x85ebca6b)) >>> 0);
+  const rng = createRng(mixSeed(prev.seed, Math.imul(prev.round + 1, 0x9e3779b1), Math.imul(redeal + 1, 0x85ebca6b)));
   const deck = shuffle(buildDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   // One at a time, starting with the player to the dealer's right.
@@ -233,12 +233,12 @@ function deal(prev: TarneebState, dealer: number, redeal: number): TarneebState 
   };
 }
 
-function init(config: Partial<TarneebConfig>, seed: number): TarneebState {
+function init(config: Partial<TarneebConfig>, seed: Seed): TarneebState {
   const cfg = { ...DEFAULT_TARNEEB_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 3;
   const blank: TarneebState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     round: 0,
     redeals: 0,
     dealer,

@@ -29,6 +29,18 @@ Each fix has a regression test in `src/net/__tests__/security.test.ts`.
 
 Store-policy guard: `npm run check:store` (CI) enforces the permission allowlist, ATS, export compliance, the privacy manifest, an opaque 1024 px icon, and no payment/ads/tracking SDKs or external purchase links. See docs/STORE.md § Payments.
 
+## Code review fixes (2026-12-02)
+| # | Severity | Issue | Fix |
+|---|---|---|---|
+| R1 | High (cheating) | Every deal came from a 32-bit match seed (mulberry32). An online player could brute-force it from their own first hand and then know every hand for the rest of the match. | Real tables use a 128-bit secret seed from the CSPRNG (`secureGameSeed`). String seeds drive sfc32 (128-bit state) via `createRng`/`mixSeed`. Numeric seeds still use mulberry32 exactly as before (tests and replays). The seed never appears in a view. |
+| R2 | High (fairness) | A player in the waiting room could make moves before the host pressed Start (seat 0 is "on turn" in the initial state). | `action` messages are rejected until the game starts. |
+| R3 | Medium | After leaving a table, closing the seats in `dispose()` made them bot-controlled and re-armed the bot timer, so the abandoned game kept playing in the background. | A `disposed` flag stops timers, bots and messages. |
+| R4 | Medium | Starting another table while a hosted room was still waiting for its code closed the *new* table ("Relay closed"). | The host-room error path only tears down its own relay; a superseded room resolves to `null` and the lobby doesn't navigate. |
+| R5 | Low (UX) | When the host closed the room, or the code was wrong or the room full, players saw "Reconnecting…" for about 40 s. | Relay close codes reach `TableClient`; 4000/4001/4004/4005 end the session at once with a clear EN/AR message. |
+| R6 | Low (memory) | The relay's away-host buffer cap counted UTF-16 characters, not bytes (Arabic text is 2 bytes per character). | `Buffer.byteLength`. |
+
+Regression tests: `src/net/__tests__/review-fixes.test.ts`. Three of them fail on the old code.
+
 Also checked, no change needed:
 - No game view contains the shuffle seed, other players' hands or the stock (seed check across all 10 games, plus per-game view tests).
 - Deep links (`majliscards://`) read no parameters, so they can't change the relay or join a room.

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { getGameDef, seatsFor } from '../games/registry';
-import { secureSeed } from './secrets';
+import { secureGameSeed } from './secrets';
 import { BOT_SPEED_FACTOR, DEFAULT_RELAY_URL, getSettings, updateSettings } from '../settings';
 import { HostSession } from './hostSession';
 import { createLoopbackPair } from './loopback';
@@ -53,7 +53,7 @@ function newHostSession(gameId: string) {
   const def = getGameDef(gameId);
   const st = getSettings();
   const config = def.config();
-  return new HostSession(def.engine, config, secureSeed(), {
+  return new HostSession(def.engine, config, secureGameSeed(), {
     seatCount: seatsFor(def, config),
     bot: def.botLevels ? (s: any, seat: number) => def.bot(s, seat, st.botLevel) : def.bot,
     botDelayMs: def.botDelayMs,
@@ -99,7 +99,8 @@ export function startBotTable(gameId: string, name: string) {
   bump();
 }
 
-export async function hostOnlineTable(gameId: string, name: string): Promise<string> {
+/** Opens a hosted room; resolves to its code, or null if another table replaced it meanwhile. */
+export async function hostOnlineTable(gameId: string, name: string): Promise<string | null> {
   leaveTable();
   const session = newHostSession(gameId);
   const client = attachLocalPlayer(session, name);
@@ -119,8 +120,11 @@ export async function hostOnlineTable(gameId: string, name: string): Promise<str
       active = { ...active, roomCode: code };
       bump();
     }
-    return code;
+    return active?.relay === relay ? code : null;
   } catch (e) {
+    // Only tear down (and report) if this room is still the open table: starting another table
+    // while the code was pending closes this relay on purpose and must not close the new table.
+    if (active?.relay !== relay) return null;
     leaveTable();
     throw e;
   }

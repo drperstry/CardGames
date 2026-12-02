@@ -1,5 +1,5 @@
 import { buildDeck, rankOf, removeCard, RANKS, suitOf, SUITS, type Card, type Suit } from '../../engine/cards';
-import { createRng, shuffle } from '../../engine/rng';
+import { createRng, mixSeed, normSeed, shuffle, type Seed } from '../../engine/rng';
 import { IllegalActionError, sameAction, type GameEngine } from '../../engine/types';
 
 /**
@@ -96,7 +96,7 @@ export type TrixPhase = 'choose' | 'throwIn' | 'doubling' | 'playing' | 'dealOve
 
 export interface TrixState {
   config: TrixConfig;
-  seed: number;
+  seed: Seed;
   /** 0–19 */
   deal: number;
   /** Seat that owns the current kingdom (and deals / chooses / leads). */
@@ -228,8 +228,8 @@ export function scoreTrickDeal(contract: Exclude<Contract, 'trix'>, tricks: Trix
 
 // ───────────────────────── Setup ─────────────────────────
 
-function dealCards(seed: number, deal: number, dealer: number, redeal = 0): Card[][] {
-  const rng = createRng((seed ^ Math.imul(deal + 1, 0x9e3779b1) ^ Math.imul(redeal, 0x85ebca6b)) >>> 0);
+function dealCards(seed: Seed, deal: number, dealer: number, redeal = 0): Card[][] {
+  const rng = createRng(mixSeed(seed, Math.imul(deal + 1, 0x9e3779b1), Math.imul(redeal, 0x85ebca6b)));
   const deck = shuffle(buildDeck(), rng);
   const hands: Card[][] = [[], [], [], []];
   deck.forEach((c, i) => hands[(dealer + 1 + i) % 4].push(c));
@@ -267,15 +267,15 @@ export function totalDeals(cfg: Pick<TrixConfig, 'kingdoms' | 'complex'>): numbe
   return Math.min(4, Math.max(1, Math.round(cfg.kingdoms))) * dealsPerKingdom(cfg);
 }
 
-function init(config: Partial<TrixConfig>, seed: number): TrixState {
+function init(config: Partial<TrixConfig>, seed: Seed): TrixState {
   const cfg = { ...DEFAULT_TRIX_CONFIG, ...config };
   const dealer = cfg.firstDealer ?? 3;
-  const hands = dealCards(seed >>> 0, 0, dealer);
+  const hands = dealCards(normSeed(seed), 0, dealer);
   // Whoever is dealt the 7♥ owns the first kingdom and plays this hand as its first deal.
   const owner = hands.findIndex((h) => h.includes('7H'));
   const base: TrixState = {
     config: cfg,
-    seed: seed >>> 0,
+    seed: normSeed(seed),
     deal: 0,
     owner,
     firstOwner: owner,
