@@ -27,6 +27,21 @@ Upload the screenshots in file order (01 → 06). The first three appear in sear
 
 `overview.jpg` puts all iPhone screenshots on one sheet for review.
 
+### Videos
+| Slot | File | Spec |
+|---|---|---|
+| App Store app preview, iPhone 6.9" (optional, up to 3 per language) | `app-store/<en|ar>/app-preview-iphone-6.9.mp4` | 886×1920, 26.4 s, 30 fps, H.264 High@4.0, stereo AAC 48 kHz |
+| Google Play promo video | `google-play/promo-video-<en|ar>.mp4` | 1920×1080, 26.4 s. Upload to YouTube (public or unlisted, **ads off**, not age-restricted) and paste the URL into Play Console |
+
+Each video has four captioned clips joined with dissolves: the home screen, Baloot bidding, a Hokm trick with an emoji, and a Basra capture. Apple's default poster frame (5 s) falls in the move into the Baloot lobby. In App Store Connect, set the poster frame to about 9–10 s (the Baloot table with the buyer card).
+
+- **Captured from the web build, not a device.** Apple asks for app previews "captured on device". The footage is the same UI, but if review objects, re-record on the iOS Simulator: `xcrun simctl io booted recordVideo preview.mov` while playing, then scale to 886×1920 and add the captions (`scripts/store-assets/video.js` shows the ffmpeg steps).
+- **Bitrate:** the preview is about 5 Mbps. Apple's spec gives 10–12 Mbps as a *target*, and the footage is mostly still, so even near-lossless encoding stays lower. It isn't padded with artificial noise.
+- **Audio:** a silent stereo AAC track, because Apple requires an audio track. Replace it with a soundtrack you own the rights to if you want sound.
+
+### Social media
+`social/<en|ar>/post-*.jpg` (1080×1080) with ready-to-post captions and hashtags in `social/captions.md`. Stories can use the Play phone screenshots (1080×1920), and video posts the promo video.
+
 ## The six screenshots
 | # | Screen | Caption (EN) | Caption (AR) |
 |---|---|---|---|
@@ -42,13 +57,14 @@ Upload the screenshots in file order (01 → 06). The first three appear in sear
 - **No third-party device art or trademarks:** the frame is a plain rounded bezel. No Apple/Google device images, no other games' branding.
 - **No pricing or ranking claims** ("free", "#1", "best") in screenshots or names, which both stores restrict.
 - **Representative:** screenshots must match the app. Retake them if the UI changes, and before the first submission take one pass on a real device or simulator to confirm nothing differs from the web rendering (fonts, safe areas).
-- **Not included:** App Store app preview videos and the Play promo video are optional. Record them on a device with the system screen recorder if wanted (15–30 s, portrait).
 
 ## Regenerate
 ```bash
 npx expo export --platform web && npx serve dist -l 8081   # or: npx expo serve
 npm run server                                              # local relay, for the online-room shot
 npm run store:assets                                        # capture + compose (≈10 min)
+node scripts/store-assets/video.js http://localhost:8081 store-assets   # preview + promo videos (≈10 min, needs ffmpeg)
+node scripts/store-assets/social.js store-assets/.raw store-assets/social
 ```
 `scripts/store-assets/capture.js` plays real games and saves raw screens to `store-assets/.raw/`
 (git-ignored). `scripts/store-assets/compose.js` frames them, writes every size above, the Arabic
